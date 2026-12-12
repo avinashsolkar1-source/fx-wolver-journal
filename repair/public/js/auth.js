@@ -73,7 +73,7 @@
     else msg('Account created. Check your email to confirm, then log in.','info');
   });
   $('forgotForm')?.addEventListener('submit',async e=>{
-    e.preventDefault(); const email=$('fEmail')?.value?.trim().toLowerCase();
+    e.preventDefault(); const email=$('forgotForm')?.querySelector('input[type="email"]')?.value?.trim().toLowerCase();
     if(!email){msg('Enter your email address.');return;}
     const {error}=await supabaseClient.auth.resetPasswordForEmail(email,{redirectTo:window.location.origin});
     msg(error?errorText(error):'Password reset link sent. Check your email.','info');
