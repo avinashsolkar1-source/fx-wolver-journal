@@ -21,6 +21,7 @@ jobs:
           node --check repair/public/js/auth.js
           node --check repair/public/js/admin.js
           node --check repair/public/js/plans.js
+          node --check repair/public/js/target-chart.js
           bash -n deploy.sh
       - name: Inspect app integration points
         shell: bash
