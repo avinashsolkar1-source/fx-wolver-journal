@@ -38,16 +38,24 @@ async function pushEntry(clientId, data, deleted = false) {
 }
 const DB = {
   async profile(uid) {
-    const [entries, roleResult] = await Promise.all([
+    const [entries, roleResult, entitlementResult] = await Promise.all([
       pullEntries(),
-      supabaseClient.rpc('fxw_role')
+      supabaseClient.rpc('fxw_role'),
+      supabaseClient.rpc('fxw_access_my_entitlement')
     ]);
     if (roleResult.error) throw roleResult.error;
+    if (entitlementResult.error) throw entitlementResult.error;
+    const entitlement = entitlementResult.data || {};
+    const entitlementActive = entitlement.status === 'active' && new Date(entitlement.expires_at).getTime() > Date.now();
     const row = entries.find(x => x.client_id === 'profile:main' && !x.deleted);
     const stored = row?.data || {};
     return {
       plan:'free', name:'', email:'', goal:null, maxDailyLoss:null,
       ...stored,
+      // Paid feature level comes only from the server-verified entitlement.
+      plan: entitlementActive ? entitlement.plan_id : 'free',
+      accessStatus: entitlement.status || 'none',
+      accessExpiresAt: entitlement.expires_at || null,
       // Authorization comes only from the server-side fxw_profiles.role lookup.
       // Never trust the editable journal profile's isAdmin field.
       isAdmin: roleResult.data === 'admin',
