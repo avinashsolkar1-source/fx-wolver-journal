@@ -46,7 +46,7 @@ while IFS= read -r -d '' html; do
 import pathlib, re, sys
 path = pathlib.Path(sys.argv[1])
 text = path.read_text()
-updated, count = re.subn(r'</body\s*>', '<script src="/js/admin.js"></script>\\n</body>', text, count=1, flags=re.I)
+updated, count = re.subn(r'</body\s*>', '<script src="/js/admin.js"></script>\n</body>', text, count=1, flags=re.I)
 if count != 1:
     raise SystemExit(f"Could not inject admin.js into {path}: closing body tag not found")
 path.write_text(updated)
