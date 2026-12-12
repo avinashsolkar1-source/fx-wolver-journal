@@ -101,7 +101,7 @@
         <button type="button" data-fxw-admin-tab="users">Users</button>
         <button type="button" data-fxw-admin-tab="audit">Login &amp; audit activity</button>
         <button type="button" data-fxw-admin-tab="trades">Trades &amp; accounts</button>
-        <button type="button" data-fxw-admin-tab="codes">Access codes</button>
+        <button type="button" data-fxw-admin-tab="grant">Grant access</button>
         <span class="spacer"></span>
         <button type="button" data-fxw-admin-refresh>Refresh</button>
       </div>
@@ -166,10 +166,37 @@
         <p class="muted" style="margin-top:10px">This dashboard currently receives aggregate trade/account metrics. A detailed all-trades list is not exposed by the current admin control-center RPC.</p>
       </section>
 
-      <section data-fxw-admin-pane="codes" hidden>
+      <section data-fxw-admin-pane="grant" hidden>
         <div class="card">
-          <div class="l">ACCESS CODE MANAGEMENT</div>
-          <p class="muted">The current connected admin API does not provide an access-code listing or creation endpoint, so this section is read-only for now.</p>
+          <div class="l">GRANT WEBSITE ACCESS</div>
+          <h3 style="margin:8px 0">Give a role to an existing account</h3>
+          <p class="muted">The person must first create an account on FX WOLVER Journal and verify their email. Then enter the same email address here.</p>
+          <form id="fxwGrantAccessForm" style="display:grid;gap:10px;max-width:520px">
+            <div>
+              <label for="fxwGrantEmail">User email</label>
+              <input id="fxwGrantEmail" type="email" autocomplete="email" required placeholder="user@example.com">
+            </div>
+            <div>
+              <label for="fxwGrantRole">Access role</label>
+              <select id="fxwGrantRole">
+                <option value="trader" selected>Trader — regular journal account</option>
+                <option value="partner">Partner — partner dashboard access</option>
+                <option value="admin">Admin — full administration access</option>
+              </select>
+            </div>
+            <button type="submit" class="btn-primary" id="fxwGrantSubmit">Grant access</button>
+            <p class="muted" id="fxwGrantStatus" role="status" aria-live="polite" style="margin:0"></p>
+          </form>
+        </div>
+        <div class="card" style="margin-top:12px">
+          <div class="l">ROLE DETAILS</div>
+          <p class="muted"><b>Trader:</b> normal user access to their own journal.</p>
+          <p class="muted"><b>Partner:</b> partner role; Supabase automatically creates a partner code when one is not already set.</p>
+          <p class="muted"><b>Admin:</b> full admin access to user and account administration. Only grant this to a person you trust.</p>
+        </div>
+        <div class="card" style="margin-top:12px">
+          <div class="l">IMPORTANT</div>
+          <p class="muted">This control changes the role of an existing registered account. It does not create a login/password for someone and does not generate paid-plan or redemption codes.</p>
         </div>
       </section>
     `;
@@ -240,6 +267,66 @@
     if (event.target.closest('[data-fxw-admin-refresh]')) loadAdmin();
     if (event.target.closest('[data-fxw-export-users]')) exportUsers();
   });
+  document.addEventListener('submit', async event => {
+    const form = event.target.closest('#fxwGrantAccessForm');
+    if (!form) return;
+    event.preventDefault();
+
+    const email = ($('fxwGrantEmail')?.value || '').trim().toLowerCase();
+    const role = $('fxwGrantRole')?.value || 'trader';
+    const status = $('fxwGrantStatus');
+    const button = $('fxwGrantSubmit');
+
+    if (!email) {
+      if (status) status.textContent = 'Please enter the user email address.';
+      return;
+    }
+    if (!['trader', 'partner', 'admin'].includes(role)) {
+      if (status) status.textContent = 'Invalid access role selected.';
+      return;
+    }
+    if (role === 'admin' && !window.confirm('You are granting FULL ADMIN access to ' + email + '. They will be able to administer users and accounts. Continue?')) {
+      return;
+    }
+
+    if (button) {
+      button.disabled = true;
+      button.textContent = 'Applying access…';
+    }
+    if (status) status.textContent = 'Checking the account and updating its role securely…';
+
+    try {
+      const { error } = await supabaseClient.rpc('fxw_admin_set_role_by_email', {
+        p_email: email,
+        p_role: role
+      });
+      if (error) throw error;
+
+      await loadAdmin();
+      setAdminPane('grant');
+      const refreshedStatus = $('fxwGrantStatus');
+      if (refreshedStatus) {
+        refreshedStatus.textContent = 'Success: ' + email + ' now has the ' + role.toUpperCase() + ' role.';
+      }
+      if ($('fxwGrantEmail')) $('fxwGrantEmail').value = '';
+    } catch (error) {
+      console.error('FXW grant access:', error);
+      const message = error?.message || 'Could not update this account.';
+      if (status) {
+        status.textContent = /FXW_NOT_FOUND|no user with that email/i.test(message)
+          ? 'No account was found with this email. Ask the person to sign up and verify their email first, then try again.'
+          : /FXW_FORBIDDEN|admin access required|42501/i.test(message)
+            ? 'Supabase rejected this action. Sign out and sign back in with the owner Admin account.'
+            : message;
+      }
+    } finally {
+      if (button) {
+        button.disabled = false;
+        button.textContent = 'Grant access';
+      }
+    }
+  });
+
   document.addEventListener('input', event => {
     if (event.target.id === 'fxwAdminSearch') renderUsers(controlCenter?.users || []);
   });
