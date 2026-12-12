@@ -16,6 +16,10 @@ function mountPublic(){
  const usage=document.getElementById('pUsage');if(usage)usage.insertAdjacentElement('afterend',root);else profileForm.insertBefore(root,profileForm.firstChild);
  const oldCompare=document.getElementById('showPlanTable');if(oldCompare){oldCompare.hidden=true;oldCompare.setAttribute('aria-hidden','true');}
  loadPlans(root);
+ const dialog=document.getElementById('profDlg');
+ if(dialog)new MutationObserver(()=>{if(dialog.open)loadPlans(root);}).observe(dialog,{attributes:true,attributeFilter:['open']});
+ const redeem=document.getElementById('redeemBtn');
+ if(redeem)redeem.addEventListener('click',()=>window.setTimeout(()=>loadPlans(root),900));
 }
 async function mountAdmin(){
  const body=document.getElementById('adminBody'),tabs=body&&body.querySelector('.subtabs');if(!body||!tabs||body.querySelector('#fxwAdminAccess'))return;
