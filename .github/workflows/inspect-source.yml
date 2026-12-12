@@ -52,5 +52,13 @@ jobs:
           grep -nE 'adminTab|adminGate|adminBody|data-tab="admin"|id="nav' /tmp/fxw/public/index.html /tmp/fxw/public/js/app.js || true
           echo "=== ADMIN MARKUP HTML ==="
           grep -n -A100 -B15 'id="adminBody"' /tmp/fxw/public/index.html || true
+          echo "=== APP FUNCTION MAP ==="
+          grep -nE 'goalOut|function [A-Za-z0-9_]*(render|draw|chart|stats|dash|goal)|render[A-Za-z]*\(|draw[A-Za-z]*\(|data-tab' /tmp/fxw/public/js/app.js | head -260 || true
+          echo "=== APP DASHBOARD RENDER CANDIDATES ==="
+          sed -n '520,760p' /tmp/fxw/public/js/app.js
+          echo "=== PROFILE AND TAB HANDLERS ==="
+          sed -n '780,940p' /tmp/fxw/public/js/app.js
+          echo "=== FULL NAV AND DASHBOARD HTML ==="
+          sed -n '110,175p' /tmp/fxw/public/index.html
           echo "=== ORIGINAL HTML SCRIPT ORDER ==="
           grep -n '<script' /tmp/fxw/public/index.html | tail -20
