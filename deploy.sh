@@ -146,7 +146,7 @@ for html in pathlib.Path("public").rglob("*.html"):
     changed = False
     for filename, version in (
         ("app.js", "weekly-report-en-20261213"),
-        ("target-chart.js", "profile-target-polish-20261213"),
+        ("target-chart.js", "profile-target-position-fix-20261213"),
     ):
         pattern = rf'src="/js/{re.escape(filename)}(?:\?[^"]*)?"'
         text, count = re.subn(
