@@ -20,19 +20,19 @@ jobs:
           node --check repair/public/js/api.js
           node --check repair/public/js/auth.js
           bash -n deploy.sh
-      - name: Inspect original form ids and setup notice
+      - name: Inspect app integration points
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p /tmp/fxw
           python3 -m zipfile -e FXWOLVER-Worker-GitHub-Ready.zip /tmp/fxw
-          echo "=== AUTH FORM FIELD IDS ==="
-          grep -nE 'id="(loginForm|signupForm|forgotForm|resetForm|fEmail|rPass|lEmail|lPass|sName|sEmail|sPass|sPass2|authMsg|authTabs)"' /tmp/fxw/public/index.html || true
-          echo "=== PASSWORD RECOVERY FORM ==="
-          sed -n '75,100p' /tmp/fxw/public/index.html
-          echo "=== SECURITY HEADERS ==="
-          cat /tmp/fxw/public/_headers
-          echo "=== SETUP NOTICE ==="
-          sed -n '20,40p' /tmp/fxw/public/index.html
-          echo "=== SCRIPT TAGS ==="
-          grep -n '<script' /tmp/fxw/public/index.html | tail -15
+          echo "=== ORIGINAL API.JS ==="
+          sed -n '1,260p' /tmp/fxw/public/js/api.js
+          echo "=== CONFIG.JS ==="
+          sed -n '1,180p' /tmp/fxw/public/js/config.js
+          echo "=== APP DB/API REFERENCES ==="
+          grep -nE 'DB\.|sb\.|startApp|function startApp|const DB|window\.DB|fxw_active_uid|localStorage' /tmp/fxw/public/js/app.js | head -240 || true
+          echo "=== WORKER CONFIG ==="
+          cat /tmp/fxw/wrangler.toml
+          echo "=== ORIGINAL HTML SCRIPT ORDER ==="
+          grep -n '<script' /tmp/fxw/public/index.html | tail -20
