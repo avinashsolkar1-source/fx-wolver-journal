@@ -248,7 +248,7 @@
     loading = true;
     try {
       showGate('Verifying admin access…', 'Checking your signed-in session and Admin permission with Supabase.');
-      if (!window.supabaseClient) throw new Error('Supabase client did not load. Refresh the page and try again.');
+      if (typeof supabaseClient === 'undefined' || !supabaseClient) throw new Error('Supabase client did not load. Check that the Supabase setup script loaded before Admin.');
       const sessionResult = await supabaseClient.auth.getSession();
       if (sessionResult.error) throw sessionResult.error;
       if (!sessionResult.data?.session?.user) throw new Error('Your session has expired. Sign out, sign in again, then open Admin.');
