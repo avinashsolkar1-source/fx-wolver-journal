@@ -19,7 +19,7 @@ fi
 sed -i 's/^name = "fxwolver-journal"$/name = "fx-wolver-journal"/' wrangler.toml
 
 # Apply the reviewed cloud-backed frontend over the local-only files in the archive.
-for file in api.js auth.js admin.js plans.js target-chart.js; do
+for file in api.js auth.js admin.js plans.js target-chart.js feature-matrix.js; do
   if [ ! -f "repair/public/js/$file" ]; then
     echo "Missing repair/public/js/$file"
     exit 1
@@ -94,6 +94,18 @@ if count != 1:
 path.write_text(updated)
 PY
   fi
+
+  if grep -q 'src="/js/target-chart.js"' "$html" && ! grep -q 'src="/js/feature-matrix.js"' "$html"; then
+    python3 - "$html" <<'PY'
+import pathlib, re, sys
+path = pathlib.Path(sys.argv[1])
+text = path.read_text()
+updated, count = re.subn(r'<script src="/js/target-chart.js"></script>', '<script src="/js/target-chart.js"></script>\\n<script src="/js/feature-matrix.js"></script>', text, count=1, flags=re.I)
+if count != 1:
+    raise SystemExit(f"Could not inject feature-matrix.js into {path}: target-chart.js tag not found")
+path.write_text(updated)
+PY
+  fi
 done < <(find public -type f -name '*.html' -print0)
 
 # Fail safely if the public JavaScript is invalid or the admin controller was not included.
@@ -101,7 +113,7 @@ node --check public/js/api.js
 node --check public/js/auth.js
 node --check public/js/admin.js
 node --check public/js/plans.js
-node --check public/js/target-chart.js
+node --check public/js/target-chart.js\nnode --check public/js/feature-matrix.js
 grep -q 'src="/js/admin.js"' public/index.html || {
   echo "Admin controller script was not added to public/index.html"
   exit 1
