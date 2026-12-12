@@ -444,7 +444,7 @@
     const q=($('auSearch')?.value||'').trim().toLowerCase(), roleFilter=$('auStatus')?.value||'';
     const planFilter=$('auPlan')?.value||'';
     const planSelect=$('auPlan');
-    if(planSelect&&!planSelect.dataset.fxwPlans){planSelect.innerHTML='<option value="">All plans</option><option value="basic">Basic</option><option value="pro">Pro</option><option value="premium">Pro Max</option>';planSelect.dataset.fxwPlans='1';}
+    if(planSelect&&!planSelect.dataset.fxwPlans){planSelect.innerHTML='<option value="">All plans</option>'+plans.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+'</option>').join('');planSelect.dataset.fxwPlans='1';}
     const statusSelect=$('auStatus');
     if(statusSelect&&!statusSelect.dataset.fxwRoles){statusSelect.innerHTML='<option value="">All roles</option><option value="admin">Admins</option><option value="partner">Partners</option><option value="trader">Traders</option>';statusSelect.dataset.fxwRoles='1';}
     const rows=users.filter(u=>{
@@ -492,7 +492,12 @@
   }
   function renderPlans(){
     const host=$('fxwPlanRows');if(!host)return;
-    host.innerHTML=plans.map(p=>'<div class="card" style="display:grid;grid-template-columns:1fr auto auto;gap:12px;align-items:center"><div><b>'+esc(p.name)+'</b><div class="muted">'+esc(p.tagline||p.description||'')+'</div></div><label>Price (₹)<input type="number" min="0" max="1000000" step="1" value="'+esc(p.price_inr)+'" data-plan-price="'+esc(p.id)+'"></label><label>Visible<select data-plan-active="'+esc(p.id)+'"><option value="true" '+(p.active?'selected':'')+'>Active</option><option value="false" '+(!p.active?'selected':'')+'>Hidden</option></select></label><button type="button" data-save-plan="'+esc(p.id)+'">Save</button></div>').join('');
+    host.innerHTML=plans.map(p=>{
+      const term=p.id==='plan-five'
+        ? '<div class="muted" style="padding:10px 12px;border:1px solid var(--line);border-radius:9px">Fixed term: <b>5 years</b></div>'
+        : '<label>Duration<select data-plan-months="'+esc(p.id)+'">'+Array.from({length:12},(_,i)=>'<option value="'+(i+1)+'" '+(Number(p.duration_months||1)===i+1?'selected':'')+'>'+(i+1)+' '+(i===0?'month':'months')+'</option>').join('')+'</select></label>';
+      return '<div class="card" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px;align-items:end"><label>Plan name<input type="text" maxlength="80" value="'+esc(p.name)+'" data-plan-name="'+esc(p.id)+'"></label><label>Price (₹)<input type="number" min="0" max="1000000" step="1" value="'+esc(p.price_inr)+'" data-plan-price="'+esc(p.id)+'"></label>'+term+'<label>Visible<select data-plan-active="'+esc(p.id)+'"><option value="true" '+(p.active?'selected':'')+'>Active</option><option value="false" '+(!p.active?'selected':'')+'>Hidden</option></select></label><button type="button" data-save-plan="'+esc(p.id)+'">Save plan</button></div>';
+    }).join('');
   }
   function renderAudit(){
     const body=$('auditBody');if(!body)return;
@@ -571,11 +576,18 @@
       }
       const planBtn=e.target.closest('[data-save-plan]');
       if(planBtn){
-        const id=planBtn.dataset.savePlan,price=Number(document.querySelector('[data-plan-price="'+CSS.escape(id)+'"]')?.value),active=document.querySelector('[data-plan-active="'+CSS.escape(id)+'"]')?.value==='true';
+        const id=planBtn.dataset.savePlan;
+        const name=document.querySelector('[data-plan-name="'+CSS.escape(id)+'"]')?.value?.trim();
+        const price=Number(document.querySelector('[data-plan-price="'+CSS.escape(id)+'"]')?.value);
+        const active=document.querySelector('[data-plan-active="'+CSS.escape(id)+'"]')?.value==='true';
+        const months=id==='plan-five'?0:Number(document.querySelector('[data-plan-months="'+CSS.escape(id)+'"]')?.value||1);
+        const years=id==='plan-five'?5:0;
+        if(!name||name.length>80){toast('Enter a plan name (1–80 characters).',true);return;}
         if(!Number.isInteger(price)||price<0||price>1000000){toast('Enter a valid plan price.',true);return;}
-        if(!confirm('Save '+id+' price '+money(price)+' and visibility '+(active?'Active':'Hidden')+'?'))return;
+        if(id!=='plan-five'&&(!Number.isInteger(months)||months<1||months>12)){toast('Choose 1–12 months.',true);return;}
+        if(!confirm('Save '+name+', '+money(price)+', '+(years?years+' years':months+' months')+' and '+(active?'Active':'Hidden')+'?'))return;
         planBtn.disabled=true;
-        try{await rpc('fxw_admin_update_access_plan',{p_plan_id:id,p_price_inr:price,p_active:active});toast('Plan updated.');await window.FXWAdminLoad();}
+        try{await rpc('fxw_admin_update_access_plan',{p_plan_id:id,p_name:name,p_price_inr:price,p_active:active,p_duration_months:months,p_duration_years:years});toast('Plan updated.');await window.FXWAdminLoad();}
         catch(err){toast(err.message||'Plan update failed.',true);planBtn.disabled=false;}
       }
       if(e.target.id==='fxwAccRefresh')await window.FXWAdminLoad();
