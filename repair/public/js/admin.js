@@ -529,6 +529,7 @@
     ]);
     const val=(i)=>results[i].status==='fulfilled'?results[i].value:[];
     plans=val(0)||[];entitlements=val(1)||[];trades=val(2)||[];accounts=val(3)||[];audit=val(4)||[];users=val(6)||users;
+    const membershipPlan=$('fxwEntPlan');if(membershipPlan){const selected=membershipPlan.value;membershipPlan.innerHTML=plans.filter(p=>p.active).map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+' · '+money(p.price_inr)+'</option>').join('');if(plans.some(p=>p.id===selected&&p.active))membershipPlan.value=selected;}
     renderOverview(data);renderUsers();renderTrades();renderAccounts();renderEntitlements();renderPlans();renderAudit();renderSecurity(data,val(5));
     const errors=results.map((r,i)=>r.status==='rejected'?r.reason?.message||('Load '+i+' failed'):null).filter(Boolean);
     if(errors.length) console.warn('Some Admin sections could not load:',errors);
