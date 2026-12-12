@@ -100,8 +100,7 @@ PY
 import pathlib, re, sys
 path = pathlib.Path(sys.argv[1])
 text = path.read_text()
-updated, count = re.subn(r'<script src="/js/target-chart.js"></script>', '<script src="/js/target-chart.js"></script>
-<script src="/js/feature-matrix.js"></script>', text, count=1, flags=re.I)
+updated, count = re.subn(r'<script src="/js/target-chart.js"></script>', '<script src="/js/target-chart.js"></script>' + chr(10) + '<script src="/js/feature-matrix.js"></script>', text, count=1, flags=re.I)
 if count != 1:
     raise SystemExit(f"Could not inject feature-matrix.js into {path}: target-chart.js tag not found")
 path.write_text(updated)
