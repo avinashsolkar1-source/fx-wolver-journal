@@ -29,37 +29,13 @@ jobs:
           set -euo pipefail
           mkdir -p /tmp/fxw
           python3 -m zipfile -e FXWOLVER-Worker-GitHub-Ready.zip /tmp/fxw
-          echo "=== ORIGINAL API.JS ==="
-          sed -n '1,260p' /tmp/fxw/public/js/api.js
-          echo "=== CONFIG.JS ==="
-          sed -n '1,180p' /tmp/fxw/public/js/config.js
-          echo "=== APP DB/API REFERENCES ==="
-          grep -nE 'DB\\.|sb\\.|startApp|function startApp|const DB|window\\.DB|fxw_active_uid|localStorage' /tmp/fxw/public/js/app.js | head -240 || true
-          echo "=== PLAN UI AND GATING ==="
-          grep -n -A70 -B10 'function updatePlanUI' /tmp/fxw/public/js/app.js || true
-          echo "=== START APP FUNCTION ==="
-          sed -n '930,965p' /tmp/fxw/public/js/app.js
-          echo "=== WORKER CONFIG ==="
+          echo "=== ARCHIVE FILE LIST ==="
+          find /tmp/fxw -maxdepth 5 -type f -print | sort
+          echo "=== AI COACH / PROVIDER MATCHES ==="
+          grep -R -n -i -E 'ANTHROPIC_API_KEY|GEMINI_API_KEY|AI is not turned on yet|anthropic|claude|gemini|ai.?coach|coach' /tmp/fxw --exclude='*.map' | head -500 || true
+          echo "=== WORKER ENTRY / WRANGLER ==="
           cat /tmp/fxw/wrangler.toml
-          echo "=== PROFILE-RELATED HTML ==="
-          grep -n -i -A60 -B8 'profile' /tmp/fxw/public/index.html | head -220 || true
-          grep -n -A55 -B8 'profileBtn' /tmp/fxw/public/js/app.js || true
-          grep -n -A40 -B8 'pUsage' /tmp/fxw/public/js/app.js || true
-          grep -n -A40 -B8 'redeemBtn' /tmp/fxw/public/index.html || true
-          grep -n -A35 -B8 'data-at' /tmp/fxw/public/js/admin.js || true
-          echo "=== APP ROOT / NAV STRUCTURE ==="
-          grep -nE 'appRoot|<nav|class="[^"]*(nav|tabs|topbar)[^"]*"|data-view|view-tab' /tmp/fxw/public/index.html | head -100 || true
-          echo "=== ADMIN ENTRY REFERENCES ==="
-          grep -nE 'adminTab|adminGate|adminBody|data-tab="admin"|id="nav' /tmp/fxw/public/index.html /tmp/fxw/public/js/app.js || true
-          echo "=== ADMIN MARKUP HTML ==="
-          grep -n -A100 -B15 'id="adminBody"' /tmp/fxw/public/index.html || true
-          echo "=== APP FUNCTION MAP ==="
-          grep -nE 'goalOut|function [A-Za-z0-9_]*(render|draw|chart|stats|dash|goal)|render[A-Za-z]*\(|draw[A-Za-z]*\(|data-tab' /tmp/fxw/public/js/app.js | head -260 || true
-          echo "=== APP DASHBOARD RENDER CANDIDATES ==="
-          sed -n '520,760p' /tmp/fxw/public/js/app.js
-          echo "=== PROFILE AND TAB HANDLERS ==="
-          sed -n '780,940p' /tmp/fxw/public/js/app.js
-          echo "=== FULL NAV AND DASHBOARD HTML ==="
-          sed -n '110,175p' /tmp/fxw/public/index.html
-          echo "=== ORIGINAL HTML SCRIPT ORDER ==="
-          grep -n '<script' /tmp/fxw/public/index.html | tail -20
+          echo "=== WORKER SCRIPT CANDIDATES ==="
+          find /tmp/fxw -maxdepth 3 -type f \( -name '*worker*' -o -name 'index.js' -o -name 'index.ts' \) -print
+          echo "=== DEPLOY SCRIPT ==="
+          sed -n '1,240p' deploy.sh
