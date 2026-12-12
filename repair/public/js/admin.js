@@ -251,7 +251,9 @@
   const legacyExport = $('qaExport');
   if (legacyExport) legacyExport.addEventListener('click', exportUsers);
 
-  window.FXWAdminLoad = loadAdmin;\n\n  const originalStartApp = window.startApp;
+  window.FXWAdminLoad = loadAdmin;
+
+  const originalStartApp = window.startApp;
   if (typeof originalStartApp === 'function') {
     window.startApp = async function () {
       const result = await originalStartApp.apply(this, arguments);
