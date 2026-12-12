@@ -38,9 +38,21 @@ async function pushEntry(clientId, data, deleted = false) {
 }
 const DB = {
   async profile(uid) {
-    const entries = await pullEntries();
+    const [entries, roleResult] = await Promise.all([
+      pullEntries(),
+      supabaseClient.rpc('fxw_role')
+    ]);
+    if (roleResult.error) throw roleResult.error;
     const row = entries.find(x => x.client_id === 'profile:main' && !x.deleted);
-    return { plan:'free', name:'', email:'', goal:null, maxDailyLoss:null, isAdmin:false, disabled:false, ...(row?.data || {}) };
+    const stored = row?.data || {};
+    return {
+      plan:'free', name:'', email:'', goal:null, maxDailyLoss:null,
+      ...stored,
+      // Authorization comes only from the server-side fxw_profiles.role lookup.
+      // Never trust the editable journal profile's isAdmin field.
+      isAdmin: roleResult.data === 'admin',
+      disabled: stored.disabled === true
+    };
   },
   async saveProfile(uid, p) {
     const safe = { ...p, isAdmin:false, disabled:false };
