@@ -69,7 +69,8 @@ done < <(find public -type f -name '*.html' -print0)
 # Fail safely if the public JavaScript is invalid or the admin controller was not included.
 node --check public/js/api.js
 node --check public/js/auth.js
-node --check public/js/admin.js\nnode --check public/js/plans.js
+node --check public/js/admin.js
+node --check public/js/plans.js
 grep -q 'src="/js/admin.js"' public/index.html || {
   echo "Admin controller script was not added to public/index.html"
   exit 1
