@@ -29,6 +29,7 @@ if [ ! -f "supabase-config.js" ]; then
   exit 1
 fi
 cp supabase-config.js public/js/config.js
+cp repair/public/_headers public/_headers
 
 # Load the Supabase browser SDK before config.js, api.js, and auth.js.
 while IFS= read -r -d '' html; do
