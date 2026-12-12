@@ -19,6 +19,7 @@ jobs:
         run: |
           node --check repair/public/js/api.js
           node --check repair/public/js/auth.js
+          node --check repair/public/js/admin.js
           bash -n deploy.sh
       - name: Inspect app integration points
         shell: bash
@@ -31,7 +32,7 @@ jobs:
           echo "=== CONFIG.JS ==="
           sed -n '1,180p' /tmp/fxw/public/js/config.js
           echo "=== APP DB/API REFERENCES ==="
-          grep -nE 'DB\.|sb\.|startApp|function startApp|const DB|window\.DB|fxw_active_uid|localStorage' /tmp/fxw/public/js/app.js | head -240 || true
+          grep -nE 'DB\\.|sb\\.|startApp|function startApp|const DB|window\\.DB|fxw_active_uid|localStorage' /tmp/fxw/public/js/app.js | head -240 || true
           echo "=== START APP FUNCTION ==="
           sed -n '930,965p' /tmp/fxw/public/js/app.js
           echo "=== WORKER CONFIG ==="
