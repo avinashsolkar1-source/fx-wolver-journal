@@ -117,7 +117,7 @@ function init(){
    const button=e.target.closest('button[data-at]');if(!button||!adminTabs.contains(button))return;
    const panel=$('at-'+button.dataset.at);if(!panel)return;
    adminTabs.querySelectorAll('button[data-at]').forEach(x=>x.classList.toggle('on',x===button));
-   adminBody.querySelectorAll('.atab').forEach(x=>{x.hidden=x!==panel;x.style.display=x===panel?'':'none';});
+   adminBody.querySelectorAll('.atab').forEach(x=>{x.hidden=x!==panel;x.style.display=x===panel?'block':'none';});
  });
  if(adminBody)new MutationObserver(()=>mountAdmin()).observe(adminBody,{childList:true,subtree:true});
  if(typeof render==='function'){const original=render;render=function(){const out=original.apply(this,arguments);renderTarget();renderChart();return out;};}
