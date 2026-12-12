@@ -40,10 +40,12 @@ jobs:
           sed -n '930,965p' /tmp/fxw/public/js/app.js
           echo "=== WORKER CONFIG ==="
           cat /tmp/fxw/wrangler.toml
-          echo "=== PROFILE DIALOG HTML ==="
-          grep -n -A95 -B12 'id="profDlg"' /tmp/fxw/public/index.html || true
-          echo "=== PLAN DIALOG HTML ==="
-          grep -n -A75 -B10 'id="planDlg"' /tmp/fxw/public/index.html || true
+          echo "=== PROFILE-RELATED HTML ==="
+          grep -n -i -A85 -B10 'profile\|pUsage\|pPlanShow\|profileBtn' /tmp/fxw/public/index.html | head -260 || true
+          echo "=== PROFILE APP HANDLERS ==="
+          grep -n -A75 -B12 'profileBtn\|pUsage\|pPlanShow\|redeemBtn' /tmp/fxw/public/js/app.js || true
+          echo "=== ADMIN CONTROLLER TAB HANDLERS ==="
+          grep -n -A90 -B15 'adminTabs\|data-at\|genCodeBtn\|at-codes' /tmp/fxw/public/js/admin.js || true
           echo "=== APP ROOT / NAV STRUCTURE ==="
           grep -nE 'appRoot|<nav|class="[^"]*(nav|tabs|topbar)[^"]*"|data-view|view-tab' /tmp/fxw/public/index.html | head -100 || true
           echo "=== ADMIN ENTRY REFERENCES ==="
