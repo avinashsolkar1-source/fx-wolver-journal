@@ -1,0 +1,27 @@
+name: Inspect FXWOLVER source archive
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/inspect-source.yml"
+      - "FXWOLVER-Worker-GitHub-Ready.zip"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract archive and print integration points
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/fxw
+          python3 -m zipfile -e FXWOLVER-Worker-GitHub-Ready.zip /tmp/fxw
+          echo "=== FILE INVENTORY ==="
+          find /tmp/fxw -type f | sed "s#^/tmp/fxw/##" | sort | head -250
+          echo "=== SUPABASE / AUTH / SAVE REFERENCES ==="
+          grep -RniE "createClient|supabase|FXW_CONFIG|SUPABASE_URL|SUPABASE_ANON_KEY|localStorage|sessionStorage|saveTrade|saveJournal|insert\(|upsert\(|fetch\(" /tmp/fxw --include='*.js' --include='*.html' --include='*.ts' --include='*.json' | head -500 || true
+          echo "=== HTML SCRIPT TAGS ==="
+          grep -RniE "<script|config.js|app.js" /tmp/fxw --include='*.html' | head -250 || true
