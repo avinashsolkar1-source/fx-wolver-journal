@@ -5,6 +5,8 @@ on:
     paths:
       - ".github/workflows/inspect-source.yml"
       - "FXWOLVER-Worker-GitHub-Ready.zip"
+      - "repair/**"
+      - "deploy.sh"
   workflow_dispatch:
 permissions:
   contents: read
@@ -13,23 +15,20 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Extract archive and print integration points
+      - name: Check repair scripts
+        run: |
+          node --check repair/public/js/api.js
+          node --check repair/public/js/auth.js
+          bash -n deploy.sh
+      - name: Inspect original form ids and setup notice
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p /tmp/fxw
           python3 -m zipfile -e FXWOLVER-Worker-GitHub-Ready.zip /tmp/fxw
-          echo "=== API.JS ==="
-          cat /tmp/fxw/public/js/api.js
-          echo "=== AUTH.JS ==="
-          cat /tmp/fxw/public/js/auth.js
-          echo "=== CONFIG.JS ==="
-          cat /tmp/fxw/public/js/config.js
-          echo "=== PACKAGE.JSON ==="
-          cat /tmp/fxw/package.json
-          echo "=== APP API CALL SITES ==="
-          grep -nE "api\.|FXW_API|db\.|saveTrade|saveJournal|journal_trades|journal_notes|signIn|signUp|signOut|startApp|currentUser|activeUid" /tmp/fxw/public/js/app.js | head -350 || true
-          echo "=== HTML SUPABASE LIBRARIES / SCRIPT TAGS ==="
-          grep -niE "supabase|<script" /tmp/fxw/public/index.html | tail -40 || true
-          echo "=== DEPLOY WORKFLOW ==="
-          cat /tmp/fxw/.github/workflows/deploy.yml
+          echo "=== AUTH FORM FIELD IDS ==="
+          grep -nE 'id="(loginForm|signupForm|forgotForm|resetForm|fEmail|rPass|lEmail|lPass|sName|sEmail|sPass|sPass2|authMsg|authTabs)"' /tmp/fxw/public/index.html || true
+          echo "=== SETUP NOTICE ==="
+          sed -n '20,40p' /tmp/fxw/public/index.html
+          echo "=== SCRIPT TAGS ==="
+          grep -n '<script' /tmp/fxw/public/index.html | tail -15
