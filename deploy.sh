@@ -130,7 +130,7 @@ import pathlib, re
 for html in pathlib.Path("public").rglob("*.html"):
     text = html.read_text()
     text, count = re.subn(
-        r'src="/js/app\\.js(?:\\?[^"]*)?"',
+        r'src="/js/app\.js(?:\?[^"]*)?"',
         'src="/js/app.js?v=weekly-report-en-20261213"',
         text,
         flags=re.I,
