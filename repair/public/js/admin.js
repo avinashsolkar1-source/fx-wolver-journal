@@ -427,7 +427,7 @@
     if(host) host.innerHTML=[
       card('Total users',m.total_users),card('Admin users',m.admin_users),card('Trader users',m.trader_users),card('Partner users',m.partner_users),
       card('Active sessions',m.sessions_active),card('Total accounts',m.accounts_total),card('Active accounts',m.accounts_active),
-      card('Passed / failed',String(m.accounts_passed||0)+' / '+String(m.accounts_failed||0)),card('Total trades',m.trades_total),
+      card('Passed / failed',String(m.accounts_passed||0)+' / '+String(m.accounts_failed||0)),card('Journal + account trades',trades.length),
       card('Open / closed trades',String(m.trades_open||0)+' / '+String(m.trades_closed||0)),card('Journal events',m.events_total),card('Profiles',m.total_profiles)
     ].join('');
     const dist=$('adminPlans');
@@ -474,8 +474,8 @@
   function renderTrades(){
     const body=$('atBody');if(!body)return;
     const q=($('atSearch')?.value||'').trim().toLowerCase();
-    const rows=trades.filter(t=>[t.email,t.symbol,t.side,t.status,t.reason].join(' ').toLowerCase().includes(q));
-    body.innerHTML=rows.map(t=>'<tr><td>'+esc(t.email||t.user_id)+'</td><td>'+esc(date(t.opened_at))+'</td><td><b>'+esc(t.symbol)+'</b></td><td>'+esc(t.side)+'</td><td>'+esc(t.pnl??'—')+'</td><td>'+esc(t.status)+'</td><td>'+esc(t.open_verified===false?'Open unverified':t.close_verified===false?'Close unverified':'Verified / N.A.')+'</td></tr>').join('');
+    const rows=trades.filter(t=>[t.email,t.symbol,t.side,t.status,t.mindset,t.setup].join(' ').toLowerCase().includes(q));
+    body.innerHTML=rows.map(t=>'<tr><td>'+esc(t.email||t.user_id)+'</td><td>'+esc(date(t.opened_at||t.date))+'</td><td><b>'+esc(t.symbol)+'</b></td><td>'+esc(t.side)+'</td><td>'+esc(t.pnl??'—')+'</td><td>'+esc(t.mindset||t.reason||'—')+'</td><td>'+esc(t.source||'Journal')+'</td></tr>').join('');
     const count=$('atCount');if(count)count.textContent=rows.length+' shown · '+trades.length+' loaded';
     const empty=$('atEmpty');if(empty)empty.style.display=rows.length?'none':'';
   }
@@ -516,7 +516,7 @@
     ensurePanels();
     const results=await Promise.allSettled([
       rpc('fxw_admin_list_plans'),rpc('fxw_admin_list_entitlements'),
-      rpc('fxw_admin_list_trades',{p_limit:500,p_offset:0}),
+      rpc('fxw_admin_list_all_trades',{p_limit:500,p_offset:0}),
       rpc('fxw_admin_list_accounts',{p_limit:500,p_offset:0}),
       rpc('fxw_admin_access_audit'),
       rpc('fxw_admin_quote_config',{p_mode:null,p_tolerance_pct:null,p_max_age_s:null}),
