@@ -433,8 +433,10 @@
     const dist=$('adminPlans');
     if(dist) {
       const counts={};
-      entitlements.forEach(e=>{const k=e.plan_name||e.plan_id||'Unknown';counts[k]=(counts[k]||0)+(e.status==='active'?1:0);});
-      dist.innerHTML=plans.map(p=>'<div style="display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid var(--line)"><span>'+esc(p.name)+'</span><b>'+esc(counts[p.name]||0)+' active</b><span>'+money(p.price_inr)+'</span></div>').join('')||'<span class="muted">No plans found.</span>';
+      entitlements.filter(e=>e.status==='active').forEach(e=>{const k=e.plan_name||e.plan_id||'Unknown';counts[k]=(counts[k]||0)+1;});
+      const paidUsers=entitlements.filter(e=>e.status==='active').length;
+      counts.Basic=Math.max(0,users.length-paidUsers);
+      dist.innerHTML=plans.map(p=>'<div style="display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid var(--line)"><span>'+esc(p.name)+'</span><b>'+esc(counts[p.name]||0)+' users</b><span>'+money(p.price_inr)+'</span></div>').join('')||'<span class="muted">No plans found.</span>';
     }
   }
   function renderUsers() {
@@ -447,7 +449,7 @@
     if(statusSelect&&!statusSelect.dataset.fxwRoles){statusSelect.innerHTML='<option value="">All roles</option><option value="admin">Admins</option><option value="partner">Partners</option><option value="trader">Traders</option>';statusSelect.dataset.fxwRoles='1';}
     const rows=users.filter(u=>{
       const ent=entitlements.find(e=>e.user_id===u.user_id&&e.status==='active');
-      const plan=(ent?.plan_id||'free').toLowerCase();
+      const plan=(ent?.plan_id||'basic').toLowerCase();
       const role=(u.role||'trader').toLowerCase();
       const match=([u.email,u.display_name,u.user_id,role].join(' ').toLowerCase().includes(q));
       const statusOk=!roleFilter||(roleFilter==='admin'?role==='admin':roleFilter==='disabled'?false:roleFilter==='active'?true:role===roleFilter);
@@ -494,8 +496,12 @@
   }
   function renderAudit(){
     const body=$('auditBody');if(!body)return;
-    body.innerHTML=audit.map(a=>'<tr><td>'+esc(date(a.at))+'</td><td>'+esc(a.actor)+'</td><td>'+esc(a.action)+'</td><td>'+esc(a.target_type)+' · '+esc(a.target_id)+'</td><td><small>'+esc(JSON.stringify(a.detail||{}))+'</small></td></tr>').join('');
-    const empty=$('auditEmpty');if(empty)empty.style.display=audit.length?'none':'';
+    const rows=[...audit];
+    (snapshot?.recent_logins||[]).forEach(x=>rows.push({at:x.created_at,actor:x.email||x.user_id,action:'login: '+(x.action||'auth event'),target_type:'Auth',target_id:x.provider||'—',detail:{ip:x.ip_address,user_agent:x.user_agent}}));
+    (snapshot?.recent_terminal_events||[]).forEach(x=>rows.push({at:x.created_at,actor:x.user_id,action:'terminal: '+x.event,target_type:'Account',target_id:x.account_id||'—',detail:x.data||{}}));
+    rows.sort((a,b)=>new Date(b.at||0)-new Date(a.at||0));
+    body.innerHTML=rows.slice(0,300).map(a=>'<tr><td>'+esc(date(a.at))+'</td><td>'+esc(a.actor)+'</td><td>'+esc(a.action)+'</td><td>'+esc(a.target_type)+' · '+esc(a.target_id)+'</td><td><small>'+esc(JSON.stringify(a.detail||{}))+'</small></td></tr>').join('');
+    const empty=$('auditEmpty');if(empty)empty.style.display=rows.length?'none':'';
   }
   function renderSecurity(data, quote) {
     if($('fxwQuoteMode')) $('fxwQuoteMode').value=quote?.mode||'flag';
