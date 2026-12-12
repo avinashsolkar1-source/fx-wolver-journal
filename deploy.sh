@@ -19,7 +19,7 @@ fi
 sed -i 's/^name = "fxwolver-journal"$/name = "fx-wolver-journal"/' wrangler.toml
 
 # Apply the reviewed cloud-backed frontend over the local-only files in the archive.
-for file in api.js auth.js admin.js plans.js; do
+for file in api.js auth.js admin.js plans.js target-chart.js; do
   if [ ! -f "repair/public/js/$file" ]; then
     echo "Missing repair/public/js/$file"
     exit 1
@@ -79,6 +79,18 @@ text = path.read_text()
 updated, count = re.subn(r'<script src="/js/admin.js"></script>', '<script src="/js/admin.js"></script>\n<script src="/js/plans.js"></script>', text, count=1, flags=re.I)
 if count != 1:
     raise SystemExit(f"Could not inject plans.js into {path}: admin.js tag not found")
+path.write_text(updated)
+PY
+  fi
+
+  if grep -q 'src="/js/plans.js"' "$html" && ! grep -q 'src="/js/target-chart.js"' "$html"; then
+    python3 - "$html" <<'PY'
+import pathlib, re, sys
+path = pathlib.Path(sys.argv[1])
+text = path.read_text()
+updated, count = re.subn(r'<script src="/js/plans.js"></script>', '<script src="/js/plans.js"></script>\n<script src="/js/target-chart.js"></script>', text, count=1, flags=re.I)
+if count != 1:
+    raise SystemExit(f"Could not inject target-chart.js into {path}: plans.js tag not found")
 path.write_text(updated)
 PY
   fi
