@@ -14,6 +14,10 @@ if [ ! -f "wrangler.toml" ] || [ ! -f "worker.js" ] || [ ! -d "public" ]; then
   exit 1
 fi
 
+# Keep the existing production Worker identity and workers.dev URL unchanged.
+# The archive uses a different name, so normalize it before deployment.
+sed -i 's/^name = "fxwolver-journal"$/name = "fx-wolver-journal"/' wrangler.toml
+
 # Apply the reviewed cloud-backed frontend over the local-only files in the archive.
 for file in api.js auth.js; do
   if [ ! -f "repair/public/js/$file" ]; then
