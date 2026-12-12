@@ -31,6 +31,8 @@ jobs:
           python3 -m zipfile -e FXWOLVER-Worker-GitHub-Ready.zip /tmp/fxw
           echo "=== ARCHIVE FILE LIST ==="
           find /tmp/fxw -maxdepth 5 -type f -print | sort
+          echo "=== TARGET FIELD SOURCE SEARCH ==="
+          grep -R -n -i -C 4 -E "Target amount|Target title|targetTitle|targetAmount|target_name|target_amount|pTarget" /tmp/fxw/public /tmp/fxw/repair 2>/dev/null | head -240 || true
           echo "=== PROFILE TARGET FIELDS ==="
           grep -n -i -C 8 -E "Target title|Target amount|pName|pEmail|targetTitle|targetAmount" /tmp/fxw/public/index.html | head -180 || true
           echo "=== PROFILE PROFIT GOAL MATCHES ==="
