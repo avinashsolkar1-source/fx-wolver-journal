@@ -269,6 +269,7 @@
       body.style.display = '';
       const retryButton = $('fxwAdminRetry');
       if (retryButton) retryButton.hidden = true;
+      if (window.FXWAdminRender) await window.FXWAdminRender(data);
     } catch (error) {
       console.error('FXW admin dashboard:', error);
       const raw = error?.message || 'Supabase rejected the admin request.';
@@ -383,3 +384,184 @@
 })();
 
 // Admin visibility hotfix marker
+
+
+/* FXW Admin Control Center: live data and guarded management actions. */
+(function () {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const money = v => '₹' + Number(v || 0).toLocaleString('en-IN');
+  const date = v => v ? new Date(v).toLocaleString() : '—';
+  const rpc = async (name, args={}) => {
+    const {data,error}=await supabaseClient.rpc(name,args);
+    if(error) throw error;
+    return data;
+  };
+  let snapshot = null, users = [], plans = [], accounts = [], trades = [], entitlements = [], audit = [];
+  let bound = false;
+
+  function card(label,value,sub='') {
+    return '<div class="card"><div class="l">'+esc(label)+'</div><div class="v">'+esc(value ?? 0)+'</div>'+(sub?'<small class="muted">'+esc(sub)+'</small>':'')+'</div>';
+  }
+  function addPanel(id,title,html) {
+    if($(id)) return;
+    const body=$('adminBody'), panel=document.createElement('section');
+    panel.id=id; panel.className='atab'; panel.hidden=true;
+    panel.innerHTML=html;
+    body.appendChild(panel);
+    const tabs=$('adminTabs'), b=document.createElement('button');
+    b.type='button'; b.dataset.at=id.replace('at-',''); b.textContent=title;
+    tabs.insertBefore(b,tabs.querySelector('.spacer'));
+  }
+  function ensurePanels() {
+    addPanel('at-accounts','Accounts', '<div class="toolbar"><input id="fxwAccSearch" placeholder="Search email, account or status"><span class="spacer"></span><button id="fxwAccRefresh" type="button">Refresh accounts</button></div><div class="tablewrap"><table style="min-width:900px"><thead><tr><th>Owner</th><th>Account</th><th>Plan</th><th>Status</th><th>Balance / Start</th><th>Phase</th><th>Admin action</th></tr></thead><tbody id="fxwAccBody"></tbody></table><div class="empty" id="fxwAccEmpty" hidden>No accounts found.</div></div>');
+    addPanel('at-memberships','Memberships', '<div class="card"><div class="l">GRANT / RENEW / CHANGE ACCESS</div><div class="g" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:10px"><label>User email<input id="fxwEntEmail" type="email" placeholder="registered user email"></label><label>Plan<select id="fxwEntPlan"></select></label><label>Duration (days)<input id="fxwEntDays" type="number" min="1" max="3650" value="30"></label><label>Action<select id="fxwEntAction"><option value="grant">Grant new access</option><option value="renew">Renew / extend</option><option value="upgrade">Upgrade</option><option value="downgrade">Downgrade</option><option value="suspend">Suspend</option><option value="revoke">Revoke</option></select></label></div><div class="toolbar" style="margin-top:10px"><button id="fxwEntApply" class="btn-primary" type="button">Apply membership action</button><span id="fxwEntStatus" class="muted" role="status"></span></div></div><div class="tablewrap" style="margin-top:12px"><table style="min-width:760px"><thead><tr><th>User</th><th>Plan</th><th>Status</th><th>Starts</th><th>Expires</th></tr></thead><tbody id="fxwEntBody"></tbody></table></div>');
+    addPanel('at-plans','Plans & pricing', '<div class="card"><div class="l">PUBLIC MEMBERSHIP PLANS</div><p class="muted">Changes here update the plan cards shown inside Profile. Prices are INR.</p><div id="fxwPlanRows" style="display:grid;gap:10px"></div><div class="toolbar" style="margin-top:12px"><span id="fxwPlanStatus" class="muted" role="status"></span></div></div>');
+    const ent=$('fxwEntPlan');
+    if(ent) ent.innerHTML='<option value="basic">Basic</option><option value="pro">Pro</option><option value="premium">Pro Max</option>';
+  }
+  function renderOverview(data) {
+    const m=data.metrics||{}, host=$('adminStats');
+    if(host) host.innerHTML=[
+      card('Total users',m.total_users),card('Admin users',m.admin_users),card('Trader users',m.trader_users),card('Partner users',m.partner_users),
+      card('Active sessions',m.sessions_active),card('Total accounts',m.accounts_total),card('Active accounts',m.accounts_active),
+      card('Passed / failed',String(m.accounts_passed||0)+' / '+String(m.accounts_failed||0)),card('Total trades',m.trades_total),
+      card('Open / closed trades',String(m.trades_open||0)+' / '+String(m.trades_closed||0)),card('Journal events',m.events_total),card('Profiles',m.total_profiles)
+    ].join('');
+    const dist=$('adminPlans');
+    if(dist) {
+      const counts={};
+      entitlements.forEach(e=>{const k=e.plan_name||e.plan_id||'Unknown';counts[k]=(counts[k]||0)+(e.status==='active'?1:0);});
+      dist.innerHTML=plans.map(p=>'<div style="display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid var(--line)"><span>'+esc(p.name)+'</span><b>'+esc(counts[p.name]||0)+' active</b><span>'+money(p.price_inr)+'</span></div>').join('')||'<span class="muted">No plans found.</span>';
+    }
+  }
+  function renderUsers() {
+    const body=$('auBody'); if(!body)return;
+    const q=($('auSearch')?.value||'').trim().toLowerCase(), roleFilter=$('auStatus')?.value||'';
+    const planFilter=$('auPlan')?.value||'';
+    const rows=users.filter(u=>{
+      const ent=entitlements.find(e=>e.user_id===u.user_id&&e.status==='active');
+      const plan=(ent?.plan_id||'free').toLowerCase();
+      const role=(u.role||'trader').toLowerCase();
+      const match=([u.email,u.display_name,u.user_id,role].join(' ').toLowerCase().includes(q));
+      const statusOk=!roleFilter||(roleFilter==='admin'?role==='admin':roleFilter==='disabled'?false:roleFilter==='active'?true:role===roleFilter);
+      return match&&statusOk&&(!planFilter||plan===planFilter);
+    });
+    body.innerHTML=rows.map(u=>{
+      const ent=entitlements.find(e=>e.user_id===u.user_id&&e.status==='active');
+      const plan=ent?.plan_name||'Basic';
+      const owner=(u.email||'').toLowerCase()==='avinashsolkar1@gmail.com';
+      return '<tr><td><b>'+esc(u.display_name||'User')+'</b><br><small>'+esc(u.email)+'</small></td><td>'+esc(plan)+'</td><td>'+esc(date(u.created_at))+'</td><td>'+esc(date(u.last_sign_in_at))+'</td><td><span class="pill">'+esc(u.role||'trader')+'</span></td><td><select data-role-user="'+esc(u.email)+'" aria-label="Change role for '+esc(u.email)+'"><option value="trader" '+(u.role==='trader'?'selected':'')+'>Trader</option><option value="partner" '+(u.role==='partner'?'selected':'')+'>Partner</option><option value="admin" '+(u.role==='admin'?'selected':'')+'>Admin</option></select> <button type="button" data-save-role="'+esc(u.email)+'" '+(owner?'disabled title="Primary owner is protected"':'')+'>Save role</button> <button type="button" data-manage-user="'+esc(u.email)+'">Membership</button></td></tr>';
+    }).join('');
+    const empty=$('auEmpty');if(empty)empty.style.display=rows.length?'none':'';
+    const exportBtn=$('auExport'); if(exportBtn&&!exportBtn.dataset.fxwBound){exportBtn.dataset.fxwBound='1';exportBtn.addEventListener('click',exportUsers);}
+  }
+  function exportUsers(){
+    const cols=['email','display_name','role','created_at','last_sign_in_at','accounts_count','trades_count'];
+    const cell=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+    const csv=[cols.join(','),...users.map(u=>cols.map(k=>cell(u[k])).join(','))].join('\r\n');
+    const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+    const a=document.createElement('a');a.href=url;a.download='fx-wolver-users.csv';a.click();URL.revokeObjectURL(url);
+  }
+  function renderTrades(){
+    const body=$('atBody');if(!body)return;
+    const q=($('atSearch')?.value||'').trim().toLowerCase();
+    const rows=trades.filter(t=>[t.email,t.symbol,t.side,t.status,t.reason].join(' ').toLowerCase().includes(q));
+    body.innerHTML=rows.map(t=>'<tr><td>'+esc(t.email||t.user_id)+'</td><td>'+esc(date(t.opened_at))+'</td><td><b>'+esc(t.symbol)+'</b></td><td>'+esc(t.side)+'</td><td>'+esc(t.pnl??'—')+'</td><td>'+esc(t.status)+'</td><td>'+esc(t.open_verified===false?'Open unverified':t.close_verified===false?'Close unverified':'Verified / N.A.')+'</td></tr>').join('');
+    const count=$('atCount');if(count)count.textContent=rows.length+' shown · '+trades.length+' loaded';
+    const empty=$('atEmpty');if(empty)empty.style.display=rows.length?'none':'';
+  }
+  function renderAccounts(){
+    const body=$('fxwAccBody');if(!body)return;
+    const q=($('fxwAccSearch')?.value||'').trim().toLowerCase();
+    const rows=accounts.filter(a=>[a.email,a.id,a.status,a.plan_id].join(' ').toLowerCase().includes(q));
+    body.innerHTML=rows.map(a=>'<tr><td>'+esc(a.email||a.user_id)+'</td><td><small>'+esc(a.id)+'</small></td><td>'+esc(a.plan_id)+'</td><td>'+esc(a.status)+'</td><td>'+esc(a.balance)+' / '+esc(a.start_balance)+'</td><td>'+esc(a.phase)+' · attempt '+esc(a.attempt)+'</td><td><select data-account-status="'+esc(a.id)+'"><option value="active" '+(a.status==='active'?'selected':'')+'>Active</option><option value="passed" '+(a.status==='passed'?'selected':'')+'>Passed</option><option value="failed" '+(a.status==='failed'?'selected':'')+'>Failed</option></select> <button type="button" data-save-account="'+esc(a.id)+'">Apply</button></td></tr>').join('');
+    const empty=$('fxwAccEmpty');if(empty)empty.hidden=rows.length>0;
+  }
+  function renderEntitlements(){
+    const body=$('fxwEntBody');if(!body)return;
+    body.innerHTML=entitlements.map(e=>'<tr><td>'+esc(e.email)+'</td><td>'+esc(e.plan_name)+'</td><td>'+esc(e.status)+'</td><td>'+esc(date(e.starts_at))+'</td><td>'+esc(date(e.expires_at))+'</td></tr>').join('');
+  }
+  function renderPlans(){
+    const host=$('fxwPlanRows');if(!host)return;
+    host.innerHTML=plans.map(p=>'<div class="card" style="display:grid;grid-template-columns:1fr auto auto;gap:12px;align-items:center"><div><b>'+esc(p.name)+'</b><div class="muted">'+esc(p.tagline||p.description||'')+'</div></div><label>Price (₹)<input type="number" min="0" max="1000000" step="1" value="'+esc(p.price_inr)+'" data-plan-price="'+esc(p.id)+'"></label><label>Visible<select data-plan-active="'+esc(p.id)+'"><option value="true" '+(p.active?'selected':'')+'>Active</option><option value="false" '+(!p.active?'selected':'')+'>Hidden</option></select></label><button type="button" data-save-plan="'+esc(p.id)+'">Save</button></div>').join('');
+  }
+  function renderAudit(){
+    const body=$('auditBody');if(!body)return;
+    body.innerHTML=audit.map(a=>'<tr><td>'+esc(date(a.at))+'</td><td>'+esc(a.actor)+'</td><td>'+esc(a.action)+'</td><td>'+esc(a.target_type)+' · '+esc(a.target_id)+'</td><td><small>'+esc(JSON.stringify(a.detail||{}))+'</small></td></tr>').join('');
+    const empty=$('auditEmpty');if(empty)empty.style.display=audit.length?'none':'';
+  }
+  async function refreshAll(data){
+    snapshot=data;users=Array.isArray(data.users)?data.users:[];
+    ensurePanels();
+    const results=await Promise.allSettled([
+      rpc('fxw_access_public_plans'),rpc('fxw_admin_list_entitlements'),
+      rpc('fxw_admin_list_trades',{p_limit:500,p_offset:0}),
+      rpc('fxw_admin_list_accounts',{p_limit:500,p_offset:0}),
+      rpc('fxw_admin_access_audit')
+    ]);
+    const val=(i)=>results[i].status==='fulfilled'?results[i].value:[];
+    plans=val(0)||[];entitlements=val(1)||[];trades=val(2)||[];accounts=val(3)||[];audit=val(4)||[];
+    renderOverview(data);renderUsers();renderTrades();renderAccounts();renderEntitlements();renderPlans();renderAudit();
+    const errors=results.map((r,i)=>r.status==='rejected'?r.reason?.message||('Load '+i+' failed'):null).filter(Boolean);
+    if(errors.length) console.warn('Some Admin sections could not load:',errors);
+    bindControls();
+  }
+  function bindControls(){
+    if(bound)return;bound=true;
+    document.addEventListener('input',e=>{
+      if(['auSearch','auPlan','auStatus'].includes(e.target.id))renderUsers();
+      if(e.target.id==='atSearch')renderTrades();
+      if(e.target.id==='fxwAccSearch')renderAccounts();
+    });
+    document.addEventListener('click',async e=>{
+      const roleBtn=e.target.closest('[data-save-role]');
+      if(roleBtn){
+        const email=roleBtn.dataset.saveRole,select=document.querySelector('[data-role-user="'+CSS.escape(email)+'"]');
+        if(!select)return;
+        if(!confirm('Change '+email+' role to '+select.value+'?'))return;
+        roleBtn.disabled=true;
+        try{await rpc('fxw_admin_set_role_by_email',{p_email:email,p_role:select.value});toast('Role updated.');await window.FXWAdminLoad();}
+        catch(err){toast(err.message||'Role update failed.',true);roleBtn.disabled=false;}
+      }
+      const member=e.target.closest('[data-manage-user]');
+      if(member){const email=member.dataset.manageUser;$('fxwEntEmail').value=email;document.querySelector('#adminTabs [data-at="memberships"]')?.click();}
+      const accBtn=e.target.closest('[data-save-account]');
+      if(accBtn){
+        const id=accBtn.dataset.saveAccount,sel=document.querySelector('[data-account-status="'+CSS.escape(id)+'"]');
+        if(!sel)return;
+        const reason=prompt('Reason for this account status change:','Admin review');
+        if(reason===null)return;
+        accBtn.disabled=true;
+        try{await rpc('fxw_admin_force_status',{p_account:id,p_status:sel.value,p_reason:reason});toast('Account status updated.');await window.FXWAdminLoad();}
+        catch(err){toast(err.message||'Account update failed.',true);accBtn.disabled=false;}
+      }
+      const planBtn=e.target.closest('[data-save-plan]');
+      if(planBtn){
+        const id=planBtn.dataset.savePlan,price=Number(document.querySelector('[data-plan-price="'+CSS.escape(id)+'"]')?.value),active=document.querySelector('[data-plan-active="'+CSS.escape(id)+'"]')?.value==='true';
+        if(!Number.isInteger(price)||price<0||price>1000000){toast('Enter a valid plan price.',true);return;}
+        if(!confirm('Save '+id+' price '+money(price)+' and visibility '+(active?'Active':'Hidden')+'?'))return;
+        planBtn.disabled=true;
+        try{await rpc('fxw_admin_update_access_plan',{p_plan_id:id,p_price_inr:price,p_active:active});toast('Plan updated.');await window.FXWAdminLoad();}
+        catch(err){toast(err.message||'Plan update failed.',true);planBtn.disabled=false;}
+      }
+      if(e.target.id==='fxwAccRefresh')await window.FXWAdminLoad();
+    });
+    $('fxwEntApply')?.addEventListener('click',async()=>{
+      const email=$('fxwEntEmail').value.trim(),plan=$('fxwEntPlan').value,days=Number($('fxwEntDays').value),action=$('fxwEntAction').value,status=$('fxwEntStatus'),btn=$('fxwEntApply');
+      if(!email){status.textContent='Enter the registered user email.';return;}
+      if(!['suspend','revoke'].includes(action)&&(!Number.isInteger(days)||days<1||days>3650)){status.textContent='Duration must be 1–3650 days.';return;}
+      if(!confirm(action.toUpperCase()+' membership for '+email+'?'))return;
+      btn.disabled=true;status.textContent='Applying securely…';
+      try{await rpc('fxw_admin_manage_access_by_email',{p_email:email,p_plan_id:plan,p_duration_days:days,p_action:action});status.textContent='Membership action completed.';toast('Membership updated.');await window.FXWAdminLoad();}
+      catch(err){status.textContent=err.message||'Membership update failed.';toast(status.textContent,true);}
+      finally{btn.disabled=false;}
+    });
+  }
+  window.FXWAdminRender=refreshAll;
+  document.addEventListener('click',e=>{
+    const refresh=e.target.closest('#adminRefresh');
+    if(refresh&&window.FXWAdminLoad) setTimeout(()=>window.FXWAdminLoad(),0);
+  });
+})();
