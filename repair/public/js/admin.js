@@ -240,7 +240,9 @@
         throw new Error('Admin control-center returned an unexpected response.');
       }
       controlCenter = data;
-      // Keep the original Admin HTML intact. The access-code, users, trades and audit panels are mounted in index.html; replacing adminBody.innerHTML here used to delete those controls.\n      if ($('adminGate')) $('adminGate').hidden = true;\n      if ($('adminBody')) $('adminBody').hidden = false;
+      // Keep the original Admin HTML intact. The access-code, users, trades and audit panels are mounted in index.html; replacing adminBody.innerHTML here used to delete those controls.
+      if ($('adminGate')) $('adminGate').hidden = true;
+      if ($('adminBody')) $('adminBody').hidden = false;
     } catch (error) {
       console.error('FXW admin dashboard:', error);
       showGate('Admin dashboard could not be opened', error?.message || 'Supabase rejected the admin request. Please sign out and sign in again.');
@@ -349,3 +351,5 @@
     };
   }
 })();
+
+// Admin visibility hotfix marker
