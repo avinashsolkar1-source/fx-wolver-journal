@@ -37,6 +37,7 @@ replacements = {
     "const AI_LIMITS={free:0,premium:20,pro:100,promax:300};": "const AI_LIMITS={free:0,basic:20,pro:100,premium:300};",
     "const TRADE_LIMITS={free:100,premium:Infinity,pro:Infinity,promax:Infinity};": "const TRADE_LIMITS={free:100,basic:Infinity,pro:Infinity,premium:Infinity};",
     "const PLAN_LABEL={free:'FREE',premium:'PREMIUM',pro:'PRO',promax:'PRO MAX'};": "const PLAN_LABEL={free:'FREE',basic:'BASIC',pro:'PRO',premium:'PREMIUM'};",
+    "AI is not turned on yet — the admin needs to add the ANTHROPIC_API_KEY secret in Cloudflare (see README).": "AI is currently unavailable. The administrator must configure the ANTHROPIC_API_KEY secret in Cloudflare to enable AI Coach.",
 }
 for old, new in replacements.items():
     if old not in source:
