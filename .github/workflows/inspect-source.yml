@@ -20,6 +20,7 @@ jobs:
           node --check repair/public/js/api.js
           node --check repair/public/js/auth.js
           node --check repair/public/js/admin.js
+          node --check repair/public/js/plans.js
           bash -n deploy.sh
       - name: Inspect app integration points
         shell: bash
@@ -33,6 +34,8 @@ jobs:
           sed -n '1,180p' /tmp/fxw/public/js/config.js
           echo "=== APP DB/API REFERENCES ==="
           grep -nE 'DB\\.|sb\\.|startApp|function startApp|const DB|window\\.DB|fxw_active_uid|localStorage' /tmp/fxw/public/js/app.js | head -240 || true
+          echo "=== PLAN UI AND GATING ==="
+          grep -n -A70 -B10 'function updatePlanUI' /tmp/fxw/public/js/app.js || true
           echo "=== START APP FUNCTION ==="
           sed -n '930,965p' /tmp/fxw/public/js/app.js
           echo "=== WORKER CONFIG ==="
