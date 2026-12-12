@@ -27,6 +27,20 @@ for file in api.js auth.js admin.js plans.js target-chart.js feature-matrix.js; 
   cp "repair/public/js/$file" "public/js/$file"
 done
 
+# Remove the optional monthly profit goal from the Profile dialog.
+python3 - <<'PY'
+import pathlib
+path = pathlib.Path("public/index.html")
+html = path.read_text()
+old = '<div class="full"><label>Monthly profit goal ($, optional)</label><input type="number" step="any" id="pGoal" placeholder="e.g. 1000"></div>'
+new = '<input type="hidden" id="pGoal" value="">'
+if old not in html:
+    raise SystemExit("Expected Monthly profit goal field was not found in Profile dialog")
+html = html.replace(old, new, 1)
+path.write_text(html)
+print("Removed Monthly profit goal from Profile dialog.")
+PY
+
 # Align the app's existing feature gates with the public Basic / Pro / Premium plans.
 python3 - <<'PY'
 import pathlib
