@@ -224,6 +224,16 @@
     }
   }
 
+  // Load admin data when the user opens the Admin tab. This direct click
+  // handler is deliberately independent of the app startup hook below.
+  document.addEventListener('click', event => {
+    if (event.target.closest('#adminTab, [data-tab="admin"]')) {
+      window.setTimeout(() => {
+        if (!controlCenter) loadAdmin();
+      }, 0);
+    }
+  }, true);
+
   document.addEventListener('click', event => {
     const tab = event.target.closest('[data-fxw-admin-tab]');
     if (tab) setAdminPane(tab.dataset.fxwAdminTab);
@@ -241,7 +251,7 @@
   const legacyExport = $('qaExport');
   if (legacyExport) legacyExport.addEventListener('click', exportUsers);
 
-  const originalStartApp = window.startApp;
+  window.FXWAdminLoad = loadAdmin;\n\n  const originalStartApp = window.startApp;
   if (typeof originalStartApp === 'function') {
     window.startApp = async function () {
       const result = await originalStartApp.apply(this, arguments);
