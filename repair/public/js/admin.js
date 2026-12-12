@@ -505,14 +505,15 @@
     snapshot=data;users=Array.isArray(data.users)?data.users:[];
     ensurePanels();
     const results=await Promise.allSettled([
-      rpc('fxw_access_public_plans'),rpc('fxw_admin_list_entitlements'),
+      rpc('fxw_admin_list_plans'),rpc('fxw_admin_list_entitlements'),
       rpc('fxw_admin_list_trades',{p_limit:500,p_offset:0}),
       rpc('fxw_admin_list_accounts',{p_limit:500,p_offset:0}),
       rpc('fxw_admin_access_audit'),
-      rpc('fxw_admin_quote_config',{p_mode:null,p_tolerance_pct:null,p_max_age_s:null})
+      rpc('fxw_admin_quote_config',{p_mode:null,p_tolerance_pct:null,p_max_age_s:null}),
+      rpc('fxw_admin_list_users',{p_limit:500,p_offset:0})
     ]);
     const val=(i)=>results[i].status==='fulfilled'?results[i].value:[];
-    plans=val(0)||[];entitlements=val(1)||[];trades=val(2)||[];accounts=val(3)||[];audit=val(4)||[];
+    plans=val(0)||[];entitlements=val(1)||[];trades=val(2)||[];accounts=val(3)||[];audit=val(4)||[];users=val(6)||users;
     renderOverview(data);renderUsers();renderTrades();renderAccounts();renderEntitlements();renderPlans();renderAudit();renderSecurity(data,val(5));
     const errors=results.map((r,i)=>r.status==='rejected'?r.reason?.message||('Load '+i+' failed'):null).filter(Boolean);
     if(errors.length) console.warn('Some Admin sections could not load:',errors);
