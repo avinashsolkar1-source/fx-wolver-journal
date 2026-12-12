@@ -19,7 +19,7 @@ fi
 sed -i 's/^name = "fxwolver-journal"$/name = "fx-wolver-journal"/' wrangler.toml
 
 # Apply the reviewed cloud-backed frontend over the local-only files in the archive.
-for file in api.js auth.js; do
+for file in api.js auth.js admin.js; do
   if [ ! -f "repair/public/js/$file" ]; then
     echo "Missing repair/public/js/$file"
     exit 1
@@ -39,6 +39,18 @@ cp repair/public/_headers public/_headers
 while IFS= read -r -d '' html; do
   if grep -q 'src="/js/config.js"' "$html" && ! grep -q 'supabase-js' "$html"; then
     sed -i 's#<script src="/js/config.js"></script>#<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="/js/config.js"></script>#' "$html"
+  fi
+  # Load the admin controller after the existing app/auth scripts have been defined.
+  if grep -q 'src="/js/app.js"' "$html" && ! grep -q 'src="/js/admin.js"' "$html"; then
+    python3 - "$html" <<'PY'
+import pathlib, re, sys
+path = pathlib.Path(sys.argv[1])
+text = path.read_text()
+updated, count = re.subn(r'</body\s*>', '<script src="/js/admin.js"></script>\\n</body>', text, count=1, flags=re.I)
+if count != 1:
+    raise SystemExit(f"Could not inject admin.js into {path}: closing body tag not found")
+path.write_text(updated)
+PY
   fi
 done < <(find public -type f -name '*.html' -print0)
 
