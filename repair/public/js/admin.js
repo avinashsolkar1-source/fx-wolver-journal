@@ -441,6 +441,10 @@
     const body=$('auBody'); if(!body)return;
     const q=($('auSearch')?.value||'').trim().toLowerCase(), roleFilter=$('auStatus')?.value||'';
     const planFilter=$('auPlan')?.value||'';
+    const planSelect=$('auPlan');
+    if(planSelect&&!planSelect.dataset.fxwPlans){planSelect.innerHTML='<option value="">All plans</option><option value="basic">Basic</option><option value="pro">Pro</option><option value="premium">Pro Max</option>';planSelect.dataset.fxwPlans='1';}
+    const statusSelect=$('auStatus');
+    if(statusSelect&&!statusSelect.dataset.fxwRoles){statusSelect.innerHTML='<option value="">All roles</option><option value="admin">Admins</option><option value="partner">Partners</option><option value="trader">Traders</option>';statusSelect.dataset.fxwRoles='1';}
     const rows=users.filter(u=>{
       const ent=entitlements.find(e=>e.user_id===u.user_id&&e.status==='active');
       const plan=(ent?.plan_id||'free').toLowerCase();
@@ -453,7 +457,7 @@
       const ent=entitlements.find(e=>e.user_id===u.user_id&&e.status==='active');
       const plan=ent?.plan_name||'Basic';
       const owner=(u.email||'').toLowerCase()==='avinashsolkar1@gmail.com';
-      return '<tr><td><b>'+esc(u.display_name||'User')+'</b><br><small>'+esc(u.email)+'</small></td><td>'+esc(plan)+'</td><td>'+esc(date(u.created_at))+'</td><td>'+esc(date(u.last_sign_in_at))+'</td><td><span class="pill">'+esc(u.role||'trader')+'</span></td><td><select data-role-user="'+esc(u.email)+'" aria-label="Change role for '+esc(u.email)+'"><option value="trader" '+(u.role==='trader'?'selected':'')+'>Trader</option><option value="partner" '+(u.role==='partner'?'selected':'')+'>Partner</option><option value="admin" '+(u.role==='admin'?'selected':'')+'>Admin</option></select> <button type="button" data-save-role="'+esc(u.email)+'" '+(owner?'disabled title="Primary owner is protected"':'')+'>Save role</button> <button type="button" data-manage-user="'+esc(u.email)+'">Membership</button></td></tr>';
+      return '<tr><td><b>'+esc(u.display_name||'User')+'</b><br><small>'+esc(u.email)+'</small></td><td>'+esc(plan)+'</td><td>'+esc(date(u.created_at))+'</td><td>'+esc(date(u.last_sign_in_at))+'</td><td><span class="pill">'+esc(u.role||'trader')+'</span></td><td><select data-role-user="'+esc(u.email)+'" aria-label="Change role for '+esc(u.email)+'"><option value="trader" '+(u.role==='trader'?'selected':'')+'>Trader</option><option value="partner" '+(u.role==='partner'?'selected':'')+'>Partner</option><option value="admin" '+(u.role==='admin'?'selected':'')+'>Admin</option></select> <button type="button" data-save-role="'+esc(u.email)+'" '+(owner?'disabled title="Primary owner is protected"':'')+'>Save role</button> <button type="button" data-manage-user="'+esc(u.email)+'">Membership</button> <button type="button" data-export-user="'+esc(u.user_id)+'">Export data</button></td></tr>';
     }).join('');
     const empty=$('auEmpty');if(empty)empty.style.display=rows.length?'none':'';
     const exportBtn=$('auExport'); if(exportBtn&&!exportBtn.dataset.fxwBound){exportBtn.dataset.fxwBound='1';exportBtn.addEventListener('click',exportUsers);}
@@ -538,6 +542,17 @@
       }
       const member=e.target.closest('[data-manage-user]');
       if(member){const email=member.dataset.manageUser;$('fxwEntEmail').value=email;document.querySelector('#adminTabs [data-at="memberships"]')?.click();}
+      const exportBtn=e.target.closest('[data-export-user]');
+      if(exportBtn){
+        exportBtn.disabled=true;
+        try{
+          const payload=await rpc('fxw_admin_export',{p_user:exportBtn.dataset.exportUser});
+          const url=URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}));
+          const a=document.createElement('a');a.href=url;a.download='fxw-user-export-'+exportBtn.dataset.exportUser+'.json';a.click();URL.revokeObjectURL(url);
+          toast('User data export created and audited.');
+        }catch(err){toast(err.message||'User export failed.',true);}
+        finally{exportBtn.disabled=false;}
+      }
       const accBtn=e.target.closest('[data-save-account]');
       if(accBtn){
         const id=accBtn.dataset.saveAccount,sel=document.querySelector('[data-account-status="'+CSS.escape(id)+'"]');
