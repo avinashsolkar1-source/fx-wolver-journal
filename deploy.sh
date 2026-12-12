@@ -27,6 +27,24 @@ for file in api.js auth.js admin.js plans.js; do
   cp "repair/public/js/$file" "public/js/$file"
 done
 
+# Align the app's existing feature gates with the public Basic / Pro / Premium plans.
+python3 - <<'PY'
+import pathlib
+path = pathlib.Path("public/js/app.js")
+source = path.read_text()
+replacements = {
+    "const PLAN_RANK={free:0,premium:1,pro:2,promax:3};": "const PLAN_RANK={free:0,basic:1,pro:2,premium:3};",
+    "const AI_LIMITS={free:0,premium:20,pro:100,promax:300};": "const AI_LIMITS={free:0,basic:20,pro:100,premium:300};",
+    "const TRADE_LIMITS={free:100,premium:Infinity,pro:Infinity,promax:Infinity};": "const TRADE_LIMITS={free:100,basic:Infinity,pro:Infinity,premium:Infinity};",
+    "const PLAN_LABEL={free:'FREE',premium:'PREMIUM',pro:'PRO',promax:'PRO MAX'};": "const PLAN_LABEL={free:'FREE',basic:'BASIC',pro:'PRO',premium:'PREMIUM'};",
+}
+for old, new in replacements.items():
+    if old not in source:
+        raise SystemExit("Expected plan-gating definition not found: " + old)
+    source = source.replace(old, new, 1)
+path.write_text(source)
+PY
+
 # The page already loads /js/config.js; publish the root config at that exact path.
 if [ ! -f "supabase-config.js" ]; then
   echo "Missing supabase-config.js in repository root."
