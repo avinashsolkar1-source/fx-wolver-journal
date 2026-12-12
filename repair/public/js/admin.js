@@ -14,14 +14,28 @@
   let controlCenter = null;
   let loading = false;
 
-  function showGate(title, message) {
+  function showGate(title, message, retry = false) {
     const gate = $('adminGate');
     const body = $('adminBody');
-    if (gate) gate.hidden = false;
-    if (body) body.hidden = true;
+    if (gate) { gate.hidden = false; gate.style.display = ''; }
+    if (body) { body.hidden = true; body.style.display = 'none'; }
     if ($('agTitle')) $('agTitle').textContent = title;
     if ($('agText')) $('agText').textContent = message;
     if ($('agForm')) $('agForm').hidden = true;
+    let retryButton = $('fxwAdminRetry');
+    if (retry && gate) {
+      if (!retryButton) {
+        retryButton = document.createElement('button');
+        retryButton.type = 'button';
+        retryButton.id = 'fxwAdminRetry';
+        retryButton.className = 'btn-primary';
+        retryButton.textContent = 'Retry Admin Verification';
+        retryButton.style.marginTop = '12px';
+        gate.appendChild(retryButton);
+        retryButton.addEventListener('click', () => loadAdmin());
+      }
+      retryButton.hidden = false;
+    } else if (retryButton) retryButton.hidden = true;
   }
 
   function metricCard(label, value) {
@@ -233,19 +247,35 @@
     if (loading) return;
     loading = true;
     try {
-      showGate('Verifying admin access…', 'Supabase is checking the signed-in account.');
-      const { data, error } = await supabaseClient.rpc('fxw_admin_control_center');
+      showGate('Verifying admin access…', 'Checking your signed-in session and Admin permission with Supabase.');
+      if (!window.supabaseClient) throw new Error('Supabase client did not load. Refresh the page and try again.');
+      const sessionResult = await supabaseClient.auth.getSession();
+      if (sessionResult.error) throw sessionResult.error;
+      if (!sessionResult.data?.session?.user) throw new Error('Your session has expired. Sign out, sign in again, then open Admin.');
+      let timer;
+      const rpcResult = await Promise.race([
+        supabaseClient.rpc('fxw_admin_control_center'),
+        new Promise((_, reject) => { timer = window.setTimeout(() => reject(new Error('Admin verification timed out after 20 seconds. Check your connection and retry.')), 20000); })
+      ]).finally(() => window.clearTimeout(timer));
+      const { data, error } = rpcResult;
       if (error) throw error;
-      if (!data || typeof data !== 'object' || !data.metrics) {
-        throw new Error('Admin control-center returned an unexpected response.');
-      }
+      if (!data || typeof data !== 'object' || !data.metrics) throw new Error('Supabase returned an unexpected Admin response. Please retry.');
       controlCenter = data;
-      // Keep the original Admin HTML intact. The access-code, users, trades and audit panels are mounted in index.html; replacing adminBody.innerHTML here used to delete those controls.
-      if ($('adminGate')) $('adminGate').hidden = true;
-      if ($('adminBody')) $('adminBody').hidden = false;
+      const gate = $('adminGate');
+      const body = $('adminBody');
+      if (!body) throw new Error('Admin page container was not found. The page assets may be out of sync; refresh the website.');
+      if (gate) { gate.hidden = true; gate.style.display = 'none'; }
+      body.hidden = false;
+      body.style.display = '';
+      const retryButton = $('fxwAdminRetry');
+      if (retryButton) retryButton.hidden = true;
     } catch (error) {
       console.error('FXW admin dashboard:', error);
-      showGate('Admin dashboard could not be opened', error?.message || 'Supabase rejected the admin request. Please sign out and sign in again.');
+      const raw = error?.message || 'Supabase rejected the admin request.';
+      const message = /42501|admin access required|permission denied/i.test(raw)
+        ? 'Supabase is not recognizing this signed-in session as Admin. Sign out, sign back in with the owner account, then retry. Your Admin role is still assigned in the database.'
+        : raw;
+      showGate('Admin dashboard could not be opened', message, true);
     } finally {
       loading = false;
     }
