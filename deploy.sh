@@ -138,20 +138,27 @@ PY
   fi
 done < <(find public -type f -name '*.html' -print0)
 
-# Bust any browser-cached copy of app.js so translated UI strings appear immediately.
+# Bust browser caches for the updated app and profile target UI scripts.
 python3 - <<'PY'
 import pathlib, re
 for html in pathlib.Path("public").rglob("*.html"):
     text = html.read_text()
-    text, count = re.subn(
-        r'src="/js/app\.js(?:\?[^"]*)?"',
-        'src="/js/app.js?v=weekly-report-en-20261213"',
-        text,
-        flags=re.I,
-    )
-    if count:
+    changed = False
+    for filename, version in (
+        ("app.js", "weekly-report-en-20261213"),
+        ("target-chart.js", "profile-target-polish-20261213"),
+    ):
+        pattern = rf'src="/js/{re.escape(filename)}(?:\?[^"]*)?"'
+        text, count = re.subn(
+            pattern,
+            f'src="/js/{filename}?v={version}"',
+            text,
+            flags=re.I,
+        )
+        changed = changed or bool(count)
+    if changed:
         html.write_text(text)
-        print(f"Updated app.js cache-busting URL in {html}")
+        print(f"Updated cache-busting script URLs in {html}")
 PY
 
 # Fail safely if the public JavaScript is invalid or the admin controller was not included.
