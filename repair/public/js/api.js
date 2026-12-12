@@ -1,0 +1,94 @@
+/* FX WOLVER Journal: Supabase-backed data layer. */
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let _toastT = null;
+function toast(msg, bad) {
+  const el = document.getElementById('toast');
+  if (!el) return;
+  el.textContent = msg; el.className = 'show' + (bad ? ' bad' : '');
+  clearTimeout(_toastT); _toastT = setTimeout(() => { el.className = ''; }, bad ? 5200 : 2800);
+}
+async function persist(fn) {
+  try { await fn(); return true; }
+  catch (e) { console.error(e); toast('Save failed: ' + (e?.message || e), true); return false; }
+}
+function unwrap(result) { if (result?.error) throw result.error; return result?.data; }
+
+const cfg = window.FXW_CONFIG || {};
+if (!window.supabase?.createClient || !cfg.SUPABASE_URL || !cfg.SUPABASE_ANON_KEY) {
+  throw new Error('Supabase setup is missing. Check /js/config.js and the Supabase library.');
+}
+const supabaseClient = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY, {
+  auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+});
+function activeUid() { return localStorage.getItem('fxw_active_uid') || 'guest'; }
+const _lastWrite = new Map();
+async function pullEntries() {
+  const { data, error } = await supabaseClient.rpc('fxw_journal_pull');
+  if (error) throw error;
+  return Array.isArray(data) ? data : [];
+}
+async function pushEntry(clientId, data, deleted = false) {
+  const now = Date.now();
+  const u = Math.max(now, (_lastWrite.get(clientId) || 0) + 1);
+  _lastWrite.set(clientId, u);
+  const { error } = await supabaseClient.rpc('fxw_journal_push', {
+    p_entries: [{ client_id: clientId, data: data ?? {}, deleted, u }]
+  });
+  if (error) throw error;
+}
+const DB = {
+  async profile(uid) {
+    const entries = await pullEntries();
+    const row = entries.find(x => x.client_id === 'profile:main' && !x.deleted);
+    return { plan:'free', name:'', email:'', goal:null, maxDailyLoss:null, isAdmin:false, disabled:false, ...(row?.data || {}) };
+  },
+  async saveProfile(uid, p) {
+    const safe = { ...p, isAdmin:false, disabled:false };
+    await pushEntry('profile:main', safe);
+  },
+  async list(table, uid) {
+    const prefix = table + ':';
+    return (await pullEntries())
+      .filter(x => !x.deleted && typeof x.client_id === 'string' && x.client_id.startsWith(prefix))
+      .map(x => ({ ...(x.data || {}), id: String(x.client_id.slice(prefix.length)) }));
+  },
+  async put(table, uid, id, data) {
+    await pushEntry(table + ':' + String(id), { ...data, id: String(id) });
+  },
+  async del(table, uid, id) { await pushEntry(table + ':' + String(id), {}, true); },
+  async habits(uid) {
+    const entries = await pullEntries();
+    return entries.find(x => x.client_id === 'habits:main' && !x.deleted)?.data || {};
+  },
+  async putHabit(uid, day, data) {
+    const h = await this.habits(uid); h[day] = data; await pushEntry('habits:main', h);
+  },
+  async aiGet(uid, k) {
+    const entries = await pullEntries();
+    return entries.find(x => x.client_id === 'ai:' + k && !x.deleted)?.data ?? null;
+  },
+  async aiSet(uid, k, data) { await pushEntry('ai:' + k, data); },
+  async redeem() { throw new Error('Access-code redemption is not enabled on this account.'); },
+  async touch() {},
+  async wipeMine(uid) {
+    const entries = await pullEntries();
+    const targets = entries.filter(x => !x.deleted &&
+      (x.client_id.startsWith('journal_trades:') || x.client_id.startsWith('journal_notes:') ||
+       x.client_id.startsWith('journal_capsules:') || x.client_id === 'habits:main' || x.client_id.startsWith('ai:')));
+    for (const row of targets) await pushEntry(row.client_id, {}, true);
+  }
+};
+const sb = { auth: {
+  async updateUser({ password }) { return await supabaseClient.auth.updateUser({ password }); },
+  async signOut() {
+    const { error } = await supabaseClient.auth.signOut();
+    if (error) throw error;
+    localStorage.removeItem('fxw_active_uid');
+    if (window.resetAppState) resetAppState();
+    document.getElementById('appRoot').hidden = true;
+    document.getElementById('authScreen').hidden = false;
+    document.getElementById('setupScreen').hidden = true;
+    return { error:null };
+  }
+}};
+async function aiCall() { const e = new Error('AI service is not configured yet.'); e.code = 'not_configured'; throw e; }
