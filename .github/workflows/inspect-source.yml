@@ -44,6 +44,8 @@ jobs:
           grep -n -A95 -B12 'id="profDlg"' /tmp/fxw/public/index.html || true
           echo "=== PLAN DIALOG HTML ==="
           grep -n -A75 -B10 'id="planDlg"' /tmp/fxw/public/index.html || true
+          echo "=== ADMIN ENTRY REFERENCES ==="
+          grep -nE 'adminTab|adminGate|adminBody|data-tab="admin"|id="nav' /tmp/fxw/public/index.html /tmp/fxw/public/js/app.js || true
           echo "=== ADMIN MARKUP HTML ==="
           grep -n -A100 -B15 'id="adminBody"' /tmp/fxw/public/index.html || true
           echo "=== ORIGINAL HTML SCRIPT ORDER ==="
