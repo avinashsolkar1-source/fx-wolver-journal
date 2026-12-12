@@ -31,6 +31,8 @@ jobs:
           python3 -m zipfile -e FXWOLVER-Worker-GitHub-Ready.zip /tmp/fxw
           echo "=== ARCHIVE FILE LIST ==="
           find /tmp/fxw -maxdepth 5 -type f -print | sort
+          echo "=== PROFILE PROFIT GOAL MATCHES ==="
+          grep -R -n -i -C 5 -E "Monthly profit goal|monthlyProfitGoal|monthly_profit_goal|profit goal" /tmp/fxw/public --exclude="*.map" | head -240 || true
           echo "=== AI COACH / PROVIDER MATCHES ==="
           grep -R -n -i -E 'ANTHROPIC_API_KEY|GEMINI_API_KEY|AI is not turned on yet|anthropic|claude|gemini|ai.?coach|coach' /tmp/fxw --exclude='*.map' | head -500 || true
           echo "=== WORKER SOURCE ==="
