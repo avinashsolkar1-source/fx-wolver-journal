@@ -40,5 +40,11 @@ jobs:
           sed -n '930,965p' /tmp/fxw/public/js/app.js
           echo "=== WORKER CONFIG ==="
           cat /tmp/fxw/wrangler.toml
+          echo "=== PROFILE DIALOG HTML ==="
+          grep -n -A95 -B12 'id="profDlg"' /tmp/fxw/public/index.html || true
+          echo "=== PLAN DIALOG HTML ==="
+          grep -n -A75 -B10 'id="planDlg"' /tmp/fxw/public/index.html || true
+          echo "=== ADMIN MARKUP HTML ==="
+          grep -n -A100 -B15 'id="adminBody"' /tmp/fxw/public/index.html || true
           echo "=== ORIGINAL HTML SCRIPT ORDER ==="
           grep -n '<script' /tmp/fxw/public/index.html | tail -20
