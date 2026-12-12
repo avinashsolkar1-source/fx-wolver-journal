@@ -418,6 +418,7 @@
     addPanel('at-accounts','Accounts', '<div class="toolbar"><input id="fxwAccSearch" placeholder="Search email, account or status"><span class="spacer"></span><button id="fxwAccRefresh" type="button">Refresh accounts</button></div><div class="tablewrap"><table style="min-width:900px"><thead><tr><th>Owner</th><th>Account</th><th>Plan</th><th>Status</th><th>Balance / Start</th><th>Phase</th><th>Admin action</th></tr></thead><tbody id="fxwAccBody"></tbody></table><div class="empty" id="fxwAccEmpty" hidden>No accounts found.</div></div>');
     addPanel('at-memberships','Memberships', '<div class="card"><div class="l">GRANT / RENEW / CHANGE ACCESS</div><div class="g" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:10px"><label>User email<input id="fxwEntEmail" type="email" placeholder="registered user email"></label><label>Plan<select id="fxwEntPlan"></select></label><label>Duration (days)<input id="fxwEntDays" type="number" min="1" max="3650" value="30"></label><label>Action<select id="fxwEntAction"><option value="grant">Grant new access</option><option value="renew">Renew / extend</option><option value="upgrade">Upgrade</option><option value="downgrade">Downgrade</option><option value="suspend">Suspend</option><option value="revoke">Revoke</option></select></label></div><div class="toolbar" style="margin-top:10px"><button id="fxwEntApply" class="btn-primary" type="button">Apply membership action</button><span id="fxwEntStatus" class="muted" role="status"></span></div></div><div class="tablewrap" style="margin-top:12px"><table style="min-width:760px"><thead><tr><th>User</th><th>Plan</th><th>Status</th><th>Starts</th><th>Expires</th></tr></thead><tbody id="fxwEntBody"></tbody></table></div>');
     addPanel('at-plans','Plans & pricing', '<div class="card"><div class="l">PUBLIC MEMBERSHIP PLANS</div><p class="muted">Changes here update the plan cards shown inside Profile. Prices are INR.</p><div id="fxwPlanRows" style="display:grid;gap:10px"></div><div class="toolbar" style="margin-top:12px"><span id="fxwPlanStatus" class="muted" role="status"></span></div></div>');
+    addPanel('at-security','Security', '<div class="card"><div class="l">TRADE QUOTE VERIFICATION</div><p class="muted">Controls how incoming trade prices are checked against quote data. Enforce mode requires a server-side quote secret already configured.</p><div class="g" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px"><label>Verification mode<select id="fxwQuoteMode"><option value="off">Off</option><option value="flag">Flag suspicious prices</option><option value="enforce">Enforce verification</option></select></label><label>Price tolerance (%)<input id="fxwQuoteTolerance" type="number" min="0.01" max="5" step="0.01"></label><label>Maximum quote age (seconds)<input id="fxwQuoteAge" type="number" min="10" max="900" step="1"></label></div><div class="toolbar" style="margin-top:10px"><button id="fxwQuoteSave" type="button" class="btn-primary">Save security settings</button><span id="fxwQuoteStatus" class="muted" role="status"></span></div><p class="muted" id="fxwQuoteSecretState"></p></div><div class="card" style="margin-top:12px"><div class="l">RECENT ACTIVE SESSIONS</div><div class="tablewrap"><table style="min-width:650px"><thead><tr><th>User</th><th>Device</th><th>Started</th><th>Last seen</th></tr></thead><tbody id="fxwSessionBody"></tbody></table></div><p class="muted">Sessions are shown for security review. Session revocation is not exposed here because browser access tokens need server-side revocation handling.</p></div>');
     const ent=$('fxwEntPlan');
     if(ent) ent.innerHTML='<option value="basic">Basic</option><option value="pro">Pro</option><option value="premium">Pro Max</option>';
   }
@@ -492,6 +493,14 @@
     body.innerHTML=audit.map(a=>'<tr><td>'+esc(date(a.at))+'</td><td>'+esc(a.actor)+'</td><td>'+esc(a.action)+'</td><td>'+esc(a.target_type)+' · '+esc(a.target_id)+'</td><td><small>'+esc(JSON.stringify(a.detail||{}))+'</small></td></tr>').join('');
     const empty=$('auditEmpty');if(empty)empty.style.display=audit.length?'none':'';
   }
+  function renderSecurity(data, quote) {
+    if($('fxwQuoteMode')) $('fxwQuoteMode').value=quote?.mode||'flag';
+    if($('fxwQuoteTolerance')) $('fxwQuoteTolerance').value=quote?.tolerance_pct||'0.15';
+    if($('fxwQuoteAge')) $('fxwQuoteAge').value=quote?.max_age_s||120;
+    if($('fxwQuoteSecretState')) $('fxwQuoteSecretState').textContent=quote?.secret_set?'Quote secret: configured (value hidden).':'Quote secret: not configured. Enforce mode cannot be enabled until configured securely.';
+    const body=$('fxwSessionBody');
+    if(body) body.innerHTML=(data.active_sessions||[]).map(s=>'<tr><td>'+esc(s.email||s.user_id)+'</td><td>'+esc(s.device_label||s.user_agent||'Unknown device')+'</td><td>'+esc(date(s.started_at))+'</td><td>'+esc(date(s.last_seen_at))+'</td></tr>').join('')||'<tr><td colspan="4">No active sessions.</td></tr>';
+  }
   async function refreshAll(data){
     snapshot=data;users=Array.isArray(data.users)?data.users:[];
     ensurePanels();
@@ -499,11 +508,12 @@
       rpc('fxw_access_public_plans'),rpc('fxw_admin_list_entitlements'),
       rpc('fxw_admin_list_trades',{p_limit:500,p_offset:0}),
       rpc('fxw_admin_list_accounts',{p_limit:500,p_offset:0}),
-      rpc('fxw_admin_access_audit')
+      rpc('fxw_admin_access_audit'),
+      rpc('fxw_admin_quote_config',{p_mode:null,p_tolerance_pct:null,p_max_age_s:null})
     ]);
     const val=(i)=>results[i].status==='fulfilled'?results[i].value:[];
     plans=val(0)||[];entitlements=val(1)||[];trades=val(2)||[];accounts=val(3)||[];audit=val(4)||[];
-    renderOverview(data);renderUsers();renderTrades();renderAccounts();renderEntitlements();renderPlans();renderAudit();
+    renderOverview(data);renderUsers();renderTrades();renderAccounts();renderEntitlements();renderPlans();renderAudit();renderSecurity(data,val(5));
     const errors=results.map((r,i)=>r.status==='rejected'?r.reason?.message||('Load '+i+' failed'):null).filter(Boolean);
     if(errors.length) console.warn('Some Admin sections could not load:',errors);
     bindControls();
@@ -547,6 +557,16 @@
         catch(err){toast(err.message||'Plan update failed.',true);planBtn.disabled=false;}
       }
       if(e.target.id==='fxwAccRefresh')await window.FXWAdminLoad();
+    });
+    $('fxwQuoteSave')?.addEventListener('click',async()=>{
+      const status=$('fxwQuoteStatus'),btn=$('fxwQuoteSave');
+      const mode=$('fxwQuoteMode').value,tolerance=Number($('fxwQuoteTolerance').value),age=Number($('fxwQuoteAge').value);
+      if(!Number.isFinite(tolerance)||tolerance<=0||tolerance>5||!Number.isInteger(age)||age<10||age>900){status.textContent='Tolerance must be 0.01–5%; quote age must be 10–900 seconds.';return;}
+      if(!confirm('Apply trade quote verification settings? Enforce mode may reject unverified prices.'))return;
+      btn.disabled=true;status.textContent='Saving…';
+      try{const result=await rpc('fxw_admin_quote_config',{p_mode:mode,p_tolerance_pct:tolerance,p_max_age_s:age});renderSecurity(snapshot,result);status.textContent='Security settings saved.';toast('Trade quote settings updated.');}
+      catch(err){status.textContent=err.message||'Could not save settings.';toast(status.textContent,true);}
+      finally{btn.disabled=false;}
     });
     $('fxwEntApply')?.addEventListener('click',async()=>{
       const email=$('fxwEntEmail').value.trim(),plan=$('fxwEntPlan').value,days=Number($('fxwEntDays').value),action=$('fxwEntAction').value,status=$('fxwEntStatus'),btn=$('fxwEntApply');
