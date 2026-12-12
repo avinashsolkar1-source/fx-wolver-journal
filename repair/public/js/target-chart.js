@@ -18,9 +18,21 @@ function targetValues(){
 }
 function mountProfileFields(){
  const form=$('profForm'),goal=$('pGoal');if(!form||!goal||$('pTargetTitle'))return;
- const wrap=document.createElement('div');wrap.className='full';wrap.innerHTML='<label for="pTargetTitle">Target title / name</label><input id="pTargetTitle" maxlength="80" placeholder="e.g. Monthly Trading Target">';
+ if(!$('fxwProfileTargetStyles')){
+   const style=document.createElement('style');style.id='fxwProfileTargetStyles';
+   style.textContent=`
+     #profDlg{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+     #profDlg .fxw-profile-target-field{display:grid;gap:7px;margin-top:12px}
+     #profDlg .fxw-profile-target-field label{font-size:12px;font-weight:700;letter-spacing:.025em;color:var(--muted,var(--silver))}
+     #profDlg .fxw-profile-target-field input{width:100%;min-height:44px;padding:11px 13px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--text);font:500 14px/1.4 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;box-sizing:border-box;transition:border-color .15s,box-shadow .15s}
+     #profDlg .fxw-profile-target-field input:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 3px color-mix(in srgb,var(--blue) 16%,transparent)}
+     #profDlg .dhead h3{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;font-weight:750;letter-spacing:-.02em}
+   `;
+   document.head.appendChild(style);
+ }
+ const wrap=document.createElement('div');wrap.className='full fxw-profile-target-field';wrap.innerHTML='<label for="pTargetTitle">Target title / name</label><input id="pTargetTitle" maxlength="80" placeholder="e.g. Monthly Trading Target">';
  goal.parentElement.insertAdjacentElement('beforebegin',wrap);
- const amount=document.createElement('div');amount.className='full';amount.innerHTML='<label for="pTargetAmount">Target amount (USD)</label><input id="pTargetAmount" type="number" min="1" max="1000000000" step="any" placeholder="e.g. 5000">';
+ const amount=document.createElement('div');amount.className='full fxw-profile-target-field';amount.innerHTML='<label for="pTargetAmount">Target amount (USD)</label><input id="pTargetAmount" type="number" min="1" max="1000000000" step="any" placeholder="e.g. 5000">';
  goal.parentElement.insertAdjacentElement('beforebegin',amount);
  document.addEventListener('click',e=>{
    if(e.target.closest('#profileBtn')){
