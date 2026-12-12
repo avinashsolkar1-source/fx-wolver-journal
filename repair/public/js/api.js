@@ -88,7 +88,13 @@ const DB = {
     return entries.find(x => x.client_id === 'ai:' + k && !x.deleted)?.data ?? null;
   },
   async aiSet(uid, k, data) { await pushEntry('ai:' + k, data); },
-  async redeem() { throw new Error('Access-code redemption is not enabled on this account.'); },
+  async redeem(code) {
+    const { data, error } = await supabaseClient.rpc('fxw_access_redeem', {
+      p_code: String(code || '').trim()
+    });
+    if (error) throw error;
+    return data?.plan_id || data?.plan;
+  },
   async touch() {},
   async wipeMine(uid) {
     const entries = await pullEntries();
