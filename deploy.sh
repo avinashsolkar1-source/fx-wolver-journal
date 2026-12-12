@@ -44,6 +44,19 @@ for old, new in replacements.items():
         raise SystemExit("Expected plan-gating definition not found: " + old)
     source = source.replace(old, new, 1)
 path.write_text(source)
+
+# Keep the Weekly AI Report notice fully English in the deployed HTML.
+import re
+for html in pathlib.Path("public").rglob("*.html"):
+    content = html.read_text()
+    content, count = re.subn(
+        r"Weekly\\s+report\\s+tab\\s+aayega\\s+jab\\s+AI\\s+key\\s+set\\s+ho\\s+jayegi\\.?",
+        "The Weekly Report tab will be available once the AI key is configured.",
+        content,
+        flags=re.IGNORECASE,
+    )
+    if count:
+        html.write_text(content)
 PY
 
 # The page already loads /js/config.js; publish the root config at that exact path.
