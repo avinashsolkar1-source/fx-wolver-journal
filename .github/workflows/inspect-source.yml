@@ -41,11 +41,11 @@ jobs:
           echo "=== WORKER CONFIG ==="
           cat /tmp/fxw/wrangler.toml
           echo "=== PROFILE-RELATED HTML ==="
-          grep -n -i -A85 -B10 'profile\|pUsage\|pPlanShow\|profileBtn' /tmp/fxw/public/index.html | head -260 || true
-          echo "=== PROFILE APP HANDLERS ==="
-          grep -n -A75 -B12 'profileBtn\|pUsage\|pPlanShow\|redeemBtn' /tmp/fxw/public/js/app.js || true
-          echo "=== ADMIN CONTROLLER TAB HANDLERS ==="
-          grep -n -A90 -B15 'adminTabs\|data-at\|genCodeBtn\|at-codes' /tmp/fxw/public/js/admin.js || true
+          grep -n -i -A60 -B8 'profile' /tmp/fxw/public/index.html | head -220 || true
+          grep -n -A55 -B8 'profileBtn' /tmp/fxw/public/js/app.js || true
+          grep -n -A40 -B8 'pUsage' /tmp/fxw/public/js/app.js || true
+          grep -n -A40 -B8 'redeemBtn' /tmp/fxw/public/index.html || true
+          grep -n -A35 -B8 'data-at' /tmp/fxw/public/js/admin.js || true
           echo "=== APP ROOT / NAV STRUCTURE ==="
           grep -nE 'appRoot|<nav|class="[^"]*(nav|tabs|topbar)[^"]*"|data-view|view-tab' /tmp/fxw/public/index.html | head -100 || true
           echo "=== ADMIN ENTRY REFERENCES ==="
