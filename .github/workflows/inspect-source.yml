@@ -19,9 +19,17 @@ jobs:
           set -euo pipefail
           mkdir -p /tmp/fxw
           python3 -m zipfile -e FXWOLVER-Worker-GitHub-Ready.zip /tmp/fxw
-          echo "=== FILE INVENTORY ==="
-          find /tmp/fxw -type f | sed "s#^/tmp/fxw/##" | sort | head -250
-          echo "=== SUPABASE / AUTH / SAVE REFERENCES ==="
-          grep -RniE "createClient|supabase|FXW_CONFIG|SUPABASE_URL|SUPABASE_ANON_KEY|localStorage|sessionStorage|saveTrade|saveJournal|insert\(|upsert\(|fetch\(" /tmp/fxw --include='*.js' --include='*.html' --include='*.ts' --include='*.json' | head -500 || true
-          echo "=== HTML SCRIPT TAGS ==="
-          grep -RniE "<script|config.js|app.js" /tmp/fxw --include='*.html' | head -250 || true
+          echo "=== API.JS ==="
+          cat /tmp/fxw/public/js/api.js
+          echo "=== AUTH.JS ==="
+          cat /tmp/fxw/public/js/auth.js
+          echo "=== CONFIG.JS ==="
+          cat /tmp/fxw/public/js/config.js
+          echo "=== PACKAGE.JSON ==="
+          cat /tmp/fxw/package.json
+          echo "=== APP API CALL SITES ==="
+          grep -nE "api\.|FXW_API|db\.|saveTrade|saveJournal|journal_trades|journal_notes|signIn|signUp|signOut|startApp|currentUser|activeUid" /tmp/fxw/public/js/app.js | head -350 || true
+          echo "=== HTML SUPABASE LIBRARIES / SCRIPT TAGS ==="
+          grep -niE "supabase|<script" /tmp/fxw/public/index.html | tail -40 || true
+          echo "=== DEPLOY WORKFLOW ==="
+          cat /tmp/fxw/.github/workflows/deploy.yml
