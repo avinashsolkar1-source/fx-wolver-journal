@@ -1,0 +1,29 @@
+name: Deploy FX WOLVER Journal Worker
+on:
+  push:
+    branches: [main]
+    paths:
+      - "FXWOLVER-Worker-GitHub-Ready.zip"
+      - "repair/**"
+      - "supabase-config.js"
+      - "deploy.sh"
+      - ".github/workflows/deploy.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Extract Worker package
+        run: python3 -m zipfile -e FXWOLVER-Worker-GitHub-Ready.zip .
+      - name: Install Worker dependencies
+        run: npm install --no-audit --no-fund
+      - name: Deploy existing Worker
+        run: bash deploy.sh
