@@ -124,6 +124,22 @@ PY
   fi
 done < <(find public -type f -name '*.html' -print0)
 
+# Bust any browser-cached copy of app.js so translated UI strings appear immediately.
+python3 - <<'PY'
+import pathlib, re
+for html in pathlib.Path("public").rglob("*.html"):
+    text = html.read_text()
+    text, count = re.subn(
+        r'src="/js/app\\.js(?:\\?[^"]*)?"',
+        'src="/js/app.js?v=weekly-report-en-20261213"',
+        text,
+        flags=re.I,
+    )
+    if count:
+        html.write_text(text)
+        print(f"Updated app.js cache-busting URL in {html}")
+PY
+
 # Fail safely if the public JavaScript is invalid or the admin controller was not included.
 node --check public/js/api.js
 node --check public/js/auth.js
