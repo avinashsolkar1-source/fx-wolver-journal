@@ -31,9 +31,9 @@ function mountProfileFields(){
    document.head.appendChild(style);
  }
  const wrap=document.createElement('div');wrap.className='full fxw-profile-target-field';wrap.innerHTML='<label for="pTargetTitle">Target title / name</label><input id="pTargetTitle" maxlength="80" placeholder="e.g. Monthly Trading Target">';
- goal.parentElement.insertAdjacentElement('beforebegin',wrap);
+ goal.insertAdjacentElement('beforebegin',wrap);
  const amount=document.createElement('div');amount.className='full fxw-profile-target-field';amount.innerHTML='<label for="pTargetAmount">Target amount (USD)</label><input id="pTargetAmount" type="number" min="1" max="1000000000" step="any" placeholder="e.g. 5000">';
- goal.parentElement.insertAdjacentElement('beforebegin',amount);
+ goal.insertAdjacentElement('beforebegin',amount);
  document.addEventListener('click',e=>{
    if(e.target.closest('#profileBtn')){
      $('pTargetTitle').value=currentProfile().targetTitle||settings.title||defaults.title;
