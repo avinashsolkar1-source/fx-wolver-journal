@@ -33,6 +33,10 @@ jobs:
           find /tmp/fxw -maxdepth 5 -type f -print | sort
           echo "=== AI COACH / PROVIDER MATCHES ==="
           grep -R -n -i -E 'ANTHROPIC_API_KEY|GEMINI_API_KEY|AI is not turned on yet|anthropic|claude|gemini|ai.?coach|coach' /tmp/fxw --exclude='*.map' | head -500 || true
+          echo "=== WORKER SOURCE ==="
+          sed -n '1,320p' /tmp/fxw/worker.js
+          echo "=== AI COACH FRONTEND HANDLERS ==="
+          sed -n '660,755p' /tmp/fxw/public/js/app.js
           echo "=== WORKER ENTRY / WRANGLER ==="
           cat /tmp/fxw/wrangler.toml
           echo "=== WORKER SCRIPT CANDIDATES ==="
