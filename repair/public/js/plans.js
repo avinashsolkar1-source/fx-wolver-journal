@@ -38,6 +38,6 @@ async function mountAdmin(){
  const refreshBtn=document.getElementById('adminRefresh');if(refreshBtn&&!refreshBtn.dataset.fxwCodesBound){refreshBtn.dataset.fxwCodesBound='1';refreshBtn.addEventListener('click',refreshCodes);}
  await refreshCodes();
 }
-function init(){mountPublic();const body=document.getElementById('adminBody');if(body)new MutationObserver(()=>mountAdmin()).observe(body,{childList:true,subtree:true});document.addEventListener('click',()=>setTimeout(mountAdmin,60));}
+function init(){mountPublic();const body=document.getElementById('adminBody');if(body)new MutationObserver(()=>mountAdmin()).observe(body,{childList:true,subtree:true});document.addEventListener('click',e=>{const tab=e.target.closest('#adminTabs [data-at]');if(tab){document.querySelectorAll('#adminTabs [data-at]').forEach(x=>x.classList.toggle('on',x===tab));document.querySelectorAll('#adminBody .atab').forEach(x=>x.hidden=x.id!=='at-'+tab.dataset.at);if(tab.dataset.at==='codes')setTimeout(mountAdmin,0);}setTimeout(mountAdmin,60);});}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 })();
