@@ -103,8 +103,23 @@ function mountAdmin(){
 }
 function init(){
  mountProfileFields();mountPerformance();mountAdmin();renderTarget();renderChart();
- const main=$('mainTabs');if(main)main.addEventListener('click',e=>{if(e.target.closest('[data-tab="performance"]'))setTimeout(activatePerformance,0);});
- const body=$('adminBody');if(body)new MutationObserver(()=>mountAdmin()).observe(body,{childList:true,subtree:true});
+ const main=$('mainTabs');
+ if(main)main.addEventListener('click',e=>{
+   const button=e.target.closest('button[data-tab]');if(!button||!main.contains(button))return;
+   const name=button.dataset.tab,view=$('v-'+name);if(!view)return;
+   main.querySelectorAll('button[data-tab]').forEach(x=>x.classList.toggle('on',x===button));
+   document.querySelectorAll('#appRoot .view').forEach(x=>x.classList.toggle('on',x===view));
+   if(name==='performance')renderChart();
+   if(name==='admin'&&typeof window.FXWAdminLoad==='function')window.setTimeout(()=>window.FXWAdminLoad(),0);
+ });
+ const adminTabs=$('adminTabs'),adminBody=$('adminBody');
+ if(adminTabs)adminTabs.addEventListener('click',e=>{
+   const button=e.target.closest('button[data-at]');if(!button||!adminTabs.contains(button))return;
+   const panel=$('at-'+button.dataset.at);if(!panel)return;
+   adminTabs.querySelectorAll('button[data-at]').forEach(x=>x.classList.toggle('on',x===button));
+   adminBody.querySelectorAll('.atab').forEach(x=>{x.hidden=x!==panel;x.style.display=x===panel?'':'none';});
+ });
+ if(adminBody)new MutationObserver(()=>mountAdmin()).observe(adminBody,{childList:true,subtree:true});
  if(typeof render==='function'){const original=render;render=function(){const out=original.apply(this,arguments);renderTarget();renderChart();return out;};}
  if(typeof startApp==='function'){const originalStart=startApp;startApp=async function(){const out=await originalStart.apply(this,arguments);renderTarget();renderChart();return out;};}
 }
