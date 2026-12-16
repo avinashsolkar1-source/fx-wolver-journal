@@ -35,17 +35,17 @@ const { chromium } = require('playwright');
     try { await page.waitForLoadState('domcontentloaded', { timeout: 15000 }); }
     catch (_) { domReady = false; }
     if (!domReady) {
+      const all = ['startup-rescue.js','intro.js','supabase.js','config.js','api.js','app.js','auth.js','admin.js','plans.js','target-chart.js','feature-matrix.js','csv-import.js','risk-tools.js','journal-enhancements.js'];
+      const core = ['startup-rescue.js','intro.js','supabase.js','config.js','api.js','app.js','auth.js'];
+      const extensions = ['startup-rescue.js','admin.js','plans.js','target-chart.js','feature-matrix.js','csv-import.js','risk-tools.js','journal-enhancements.js'];
       const variants = [];
-      for (const variant of [
+      const cases = [
         { name: 'all-scripts-blocked', allow: [] },
-        { name: 'only-intro', allow: ['intro.js'] },
-        { name: 'only-auth', allow: ['auth.js'] },
-        { name: 'only-app', allow: ['app.js'] },
-        { name: 'intro-plus-auth', allow: ['intro.js','auth.js'] },
-        { name: 'app-plus-intro', allow: ['app.js','intro.js'] },
-        { name: 'supabase-stack', allow: ['supabase.js','config.js','api.js'] },
-        { name: 'app-auth-intro', allow: ['app.js','auth.js','intro.js'] }
-      ]) {
+        { name: 'core-stack-only', allow: core },
+        { name: 'extensions-stack-only', allow: extensions },
+        ...['admin.js','plans.js','target-chart.js','feature-matrix.js','csv-import.js','risk-tools.js','journal-enhancements.js','intro.js','auth.js','app.js'].map(name => ({ name: 'all-except-' + name, allow: all.filter(x => x !== name) }))
+      ];
+      for (const variant of cases) {
         const context = await browser.newContext();
         const probe = await context.newPage();
         await probe.route('**/js/**', route => {
