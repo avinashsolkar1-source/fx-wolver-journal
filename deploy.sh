@@ -388,7 +388,7 @@ js = r"""(function(){
       splash.style.setProperty('pointer-events','none','important');
     }
     var msg = document.getElementById('authMsg');
-    if (msg && !window.supabaseClient) {
+    if (msg && (!window.supabase || typeof window.supabase.createClient !== 'function' || !window.FXW_CONFIG || !window.FXW_CONFIG.SUPABASE_URL || !window.FXW_CONFIG.SUPABASE_ANON_KEY)) {
       msg.hidden = false;
       msg.textContent = 'Secure sign-in service did not load. Check your connection and reload this page.';
     }
@@ -432,6 +432,10 @@ if 'fonts.googleapis.com' in html:
     raise SystemExit("External Google Fonts must not block the startup path")
 if 'src="/js/supabase.js"></script><script src="/js/config.js"' not in html:
     raise SystemExit("Locally hosted Supabase SDK must load before config.js")
+if "!window.supabaseClient" in rescue:
+    raise SystemExit("Startup rescue must not check a non-existent window.supabaseClient global")
+if "typeof window.supabase.createClient !== 'function'" not in rescue:
+    raise SystemExit("Startup rescue must verify the actual Supabase SDK API")
 if "cdn.jsdelivr.net/npm/@supabase/supabase-js" in html:
     raise SystemExit("Blocking external Supabase CDN reference must not remain")
 print("Startup smoke checks passed: splash can be hidden and sign-in form is present.")
