@@ -160,9 +160,9 @@ for html in pathlib.Path("public").rglob("*.html"):
     for filename, version in (
         ("app.js", "weekly-report-en-20261213"),
         ("auth.js", "session-safe-startup-20261216"),
-        ("api.js", "journal-batch-save-20261216"),
+        ("api.js", "journal-batch-200-20261216"),
         ("target-chart.js", "profile-target-position-fix-20261213"),
-        ("csv-import.js", "broker-csv-session-safe-20261216"),
+        ("csv-import.js", "broker-csv-200-batch-session-safe-20261216"),
         ("screenshot-import.js", "screenshot-ocr-stream-20261216"),
     ):
         pattern = rf'src="/js/{re.escape(filename)}(?:\?[^"]*)?"'
