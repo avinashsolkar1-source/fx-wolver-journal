@@ -210,6 +210,7 @@ const { chromium } = require('playwright');
     }
     if (authErrors.length) throw new Error('Authenticated journal startup browser errors: ' + authErrors.join(' | '));
 
+    // Regression coverage: exact section count, right-side history, cloud CRUD, reload persistence and mobile layout.
     // Exercise all eight Trading & Life Studio sections against a deterministic
     // Supabase RPC mock. This verifies the cloud data-layer contract without
     // reading or modifying any real user's records.
