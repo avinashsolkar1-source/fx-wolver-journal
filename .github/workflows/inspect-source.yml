@@ -124,6 +124,10 @@ jobs:
           tail -260 /tmp/fxw/public/js/app.js
           echo "=== INLINE SCRIPT PUSH REFERENCES ==="
           grep -n -F ".push(" /tmp/fxw/public/index.html | head -200 || true
+          echo "=== ANALYTICS GROUPING SOURCE ==="
+          sed -n '245,365p' /tmp/fxw/public/js/app.js
+          echo "=== STARTUP INITIALIZER DECLARATIONS ==="
+          grep -n -E "startApp|async.*init|async.*load|DB\\.list|renderAnalytics|renderCalendar" /tmp/fxw/public/js/app.js
           echo "=== APP TOP-LEVEL EXECUTION AND LOOP SEARCH ==="
           grep -n -E '^(while|for\s*\(|setInterval|setTimeout|render\(|startApp\(|Promise\.)|while\s*\(true\)' /tmp/fxw/public/js/app.js /tmp/fxw/public/js/intro.js || true
           echo "=== SUPABASE CONFIG AND API INITIALIZATION ==="
