@@ -33,6 +33,19 @@ jobs:
           find /tmp/fxw -maxdepth 5 -type f -print | sort
           echo "=== TRADE FORM AND RISK REWARD SOURCE SEARCH ==="
           grep -R -n -i -C 5 -E "risk.?reward|riskReward|risk_reward|entry.?price|stop.?loss|lot.?size|take.?profit|target.?price|new.?trade|trade.?modal" /tmp/fxw/public/js /tmp/fxw/public/index.html 2>/dev/null | head -500 || true
+          echo "=== COMPLETE TRADE FORM ==="
+          sed -n '350,415p' /tmp/fxw/public/index.html
+          echo "=== APP FORM SAVE AND EDIT ==="
+          sed -n '445,510p' /tmp/fxw/public/js/app.js
+          grep -n -E "onsubmit|DB\\.put|trades\\.push|function render" /tmp/fxw/public/js/app.js | head -120
+          echo "=== NOTES AND DISCIPLINE HTML ==="
+          grep -n -E 'id="v-notes"|id="v-discipline"|id="v-ai"|noteDlg|discipline|habit' /tmp/fxw/public/index.html | head -180
+          echo "=== NOTES DISCIPLINE HANDLERS ==="
+          sed -n '600,710p' /tmp/fxw/public/js/app.js
+          echo "=== SCRIPT TAGS ==="
+          tail -50 /tmp/fxw/public/index.html
+          echo "=== CSV FILES IN ARCHIVE ==="
+          find /tmp/fxw -type f | grep -E 'csv|risk-tools|repair' | head -100 || true
           echo "=== TRADE FORM HTML ==="
           sed -n '80,230p' /tmp/fxw/public/index.html
           echo "=== APP TRADE FORM JS ==="
