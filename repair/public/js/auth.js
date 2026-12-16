@@ -126,9 +126,18 @@
     n=Math.min(n,4);$('sMeter').style.width=(n*25)+'%';$('sHint').textContent=p?['Too weak','Weak','Okay','Good','Strong'][n]:'';
   });
   if($('resendBtn')) $('resendBtn').hidden=true;
-  supabaseClient.auth.getSession().then(({data,error})=>{
-    if(error){console.error(error);show('authScreen');return;}
+  // Never leave the intro/security splash spinning forever if session
+  // restoration is stalled by a network request or browser auth lock.
+  Promise.race([
+    supabaseClient.auth.getSession(),
+    new Promise((_,reject)=>setTimeout(()=>reject(new Error('Secure connection timed out. Please sign in again.')),10000))
+  ]).then(({data,error})=>{
+    if(error){console.error(error);show('authScreen');msg('Could not restore your session: '+errorText(error));return;}
     if(data.session?.user) enter(data.session.user);else show('authScreen');
-  }).catch(e=>{console.error(e);show('authScreen');msg('Could not connect to Supabase: '+errorText(e));});
+  }).catch(e=>{
+    console.error(e);
+    show('authScreen');
+    msg(errorText(e)+' You can sign in again; your cloud data is not deleted.');
+  });
   supabaseClient.auth.onAuthStateChange(event=>{if(event==='PASSWORD_RECOVERY'){show('authScreen');panel('reset');}});
 })();
