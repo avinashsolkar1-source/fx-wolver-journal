@@ -253,6 +253,7 @@ function setFormField(field,value){
  if(String(target.value||'').trim()&&!target.dataset.fxwCsvAutofilled)return false;
  let next=String(value);
  if(field==='side'){const s=next.toLowerCase();next=/sell|short/.test(s)?'Sell':/buy|long/.test(s)?'Buy':next;}
+ if(field==='symbol'&&target.tagName==='SELECT'&&![...target.options].some(o=>o.value.toLowerCase()===next.toLowerCase()))target.add(new Option(next,next));
  if(target.type==='date'&&field==='date')next=next.slice(0,10);
  target.value=next;target.dataset.fxwCsvAutofilled='1';
  target.dispatchEvent(new Event('input',{bubbles:true}));
@@ -305,6 +306,6 @@ async function save(){
  }catch(e){console.error(e);setStatus('Import stopped after '+saved.toLocaleString()+' trades safely saved: '+(e.message||'Could not save remaining rows.')+'. Your original CSV is still available; retrying will skip already-saved duplicates.',true);}
  finally{button.disabled=!parsed;$('fxwCsvPreview').disabled=false;$('fxwCsvCancel').hidden=true;$('fxwCsvCancel').disabled=false;if(!cancelImport&&parsed)$('fxwCsvProgress').hidden=true;}
 }
-function boot(){mount();const tabs=$('mainTabs');if(tabs)tabs.addEventListener('click',()=>setTimeout(()=>{if(!$('fxwCsvImport'))mount();},0));new MutationObserver(()=>{if($('fxwCsvImport'))return;mount();}).observe(document.body,{childList:true,subtree:true});}
+function boot(){mount();const tabs=$('mainTabs');if(tabs)tabs.addEventListener('click',()=>setTimeout(()=>{if(!$('fxwCsvImport'))mount();},0));document.addEventListener('click',()=>setTimeout(()=>{if(!$('fxwCsvImport'))mount();},0),true);new MutationObserver(()=>{if($('fxwCsvImport'))return;mount();}).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['open']});}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});else boot();
 })();
