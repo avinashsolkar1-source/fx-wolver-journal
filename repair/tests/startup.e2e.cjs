@@ -225,6 +225,22 @@ const { chromium } = require('playwright');
     const studioLayout = await authPage.evaluate(() => { const main=document.querySelector('.fxw-studio-main').getBoundingClientRect(); const history=document.querySelector('.fxw-studio-history-column').getBoundingClientRect(); return {mainRight:main.right,historyLeft:history.left}; });
     if (studioLayout.historyLeft <= studioLayout.mainRight) throw new Error('Saved history is not positioned in the right-hand desktop column: ' + JSON.stringify(studioLayout));
     if (studioSections !== 8) throw new Error('Trading & Life Studio must contain exactly eight sections; found ' + studioSections);
+    const journalHeading = await authPage.locator('#fxwStudioForm h3').textContent();
+    if (journalHeading !== 'Create a new journal entry') throw new Error('Journal creation heading is incorrect: ' + journalHeading);
+    if (!(await authPage.locator('#fxwStudioForm .fxw-studio-progress').count())) throw new Error('Journal completeness meter is missing.');
+    const profileCleanup = await authPage.evaluate(() => {
+      const scope=document.createElement('section');scope.id='profileModal';
+      scope.innerHTML='<h2>Profile</h2><div class="full"><label>Import CSV trade history</label><input id="profileCsvUpload" type="file" accept=".csv"></div><div class="full"><label>Profile photo</label><input id="profilePhotoUpload" type="file" accept="image/*"></div>';
+      document.body.appendChild(scope);
+      window.FXWProfileCsvCleanup?.run();
+      return {csv:!!scope.querySelector('#profileCsvUpload'),photo:!!scope.querySelector('#profilePhotoUpload')};
+    });
+    if (profileCleanup.csv || !profileCleanup.photo) throw new Error('Profile CSV cleanup removed the wrong file control: ' + JSON.stringify(profileCleanup));
+    if (await authPage.locator('#fxwStudioForm input[type="file"]').count()) throw new Error('A file upload control must not appear in the journal writing form.');
+    const matrixFeatures = window.FXWFeatureMatrix?.get()?.features?.map(x=>x.key)||[];
+    for (const key of ['trading_life_studio','emotion_tracker','trading_evolution','life_progress_tracker','cloud_journal_sync','saved_journal_history','journal_markdown_export']) {
+      if (!matrixFeatures.includes(key)) throw new Error('Membership comparison is missing feature: ' + key);
+    }
     const expectedSections = [
       'Trading Intelligence','Strategy DNA Lab','Trade Autopsy','What-If Simulator',
       'Trader Digital Twin','Psychology & Discipline','Life Growth Journal','Growth & Achievement Center'
@@ -248,6 +264,8 @@ const { chromium } = require('playwright');
     if (!historyPreview || !historyPreview.includes('Automated cloud persistence verification')) throw new Error('Saved history preview is missing the record content.');
     await authPage.locator('#fxwStudioHistory .fxw-studio-record-main').first().click();
     await authPage.waitForSelector('#fxwStudioDetail:not([hidden])');
+    const [journalExport] = await Promise.all([authPage.waitForEvent('download'),authPage.locator('#fxwStudioDetailExport').click()]);
+    if (!journalExport.suggestedFilename().endsWith('.md')) throw new Error('Journal Markdown export did not produce a Markdown file.');
     await authPage.locator('#fxwStudioDetailEdit').click();
     await authPage.locator('#fxwStudioForm input[name="recordTitle"]').fill('E2E Edited Trading Intelligence');
     await authPage.locator('#fxwStudioForm button[type="submit"]').click();
