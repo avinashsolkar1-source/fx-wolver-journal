@@ -92,7 +92,10 @@ replacements = [
     ("${esc(n.date)} · ${esc(n.mood)}${n.tag?' · '+esc(n.tag):''}",
      "${esc(n.date)} · ${esc(n.mood)}${n.type?' · '+esc(n.type):''}${n.tag?' · '+esc(n.tag):''}"),
     ("const HABIT_LIST=['Followed my trading plan','No revenge trading','Journaled today','Managed risk properly'];",
-     "const HABIT_LIST=['Followed my trading plan','No revenge trading','Journaled today','Managed risk properly','Waited for high-quality setups','Respected my daily loss limit','Took a break after emotional trades','Reviewed trades without blaming myself','Practised patience and avoided FOMO','Focused on process, not just profit'];"),
+     "const HABIT_LIST=['Followed my trading plan','No revenge trading','Journaled today','Managed risk properly','Waited for high-quality setups','Respected my daily loss limit','Took a break after emotional trades','Reviewed trades without blaming myself','Practised patience and avoided FOMO','Focused on process, not just profit'];"),    ("const header = ['Date','Mood','Tag','Pinned','Title','Reflection','HasScreenshot'];",
+     "const header = ['Date','Mood','Type','Tag','Pinned','Title','Reflection','HasScreenshot'];"),
+    ("lines.push([n.date,n.mood,n.tag||'',n.pinned?'Yes':'No',JSON.stringify(n.title||''),JSON.stringify(n.body||''),n.image?'Yes':'No'].map(v=>v??'').join(','));",
+     "lines.push([n.date,n.mood,n.type||'',n.tag||'',n.pinned?'Yes':'No',JSON.stringify(n.title||''),JSON.stringify(n.body||''),n.image?'Yes':'No'].map(v=>v??'').join(','));"),
 ]
 for old, new in replacements:
     if old not in source:
@@ -239,7 +242,7 @@ for html in pathlib.Path("public").rglob("*.html"):
         ("auth.js", "session-safe-startup-20261216"),
         ("api.js", "journal-batch-200-20261216"),
         ("target-chart.js", "profile-target-position-fix-20261213"),
-        ("csv-import.js", "broker-csv-autoform-20261216"),
+        ("csv-import.js", "broker-csv-final-20261216"),
         ("csv-worker.js", "csv-worker-20261216"),
         ("screenshot-import.js", "screenshot-ocr-stream-20261216"),
         ("risk-tools.js", "risk-lab-final-20261216"),
@@ -272,6 +275,15 @@ node --check public/js/app.js
 node --check public/js/risk-tools.js
 node --check public/js/journal-enhancements.js
 node repair/tests/csv-import.test.cjs
+# Validate that all new features are actually wired into the deployed page.
+grep -q 'src="/js/csv-import.js' public/index.html || { echo "CSV importer script is missing from the page"; exit 1; }
+grep -q 'src="/js/risk-tools.js' public/index.html || { echo "Risk tools script is missing from the page"; exit 1; }
+grep -q 'src="/js/journal-enhancements.js' public/index.html || { echo "Journal enhancements script is missing from the page"; exit 1; }
+grep -q "stopLoss: document.getElementById('fStopLoss')" public/js/app.js || { echo "Stop Loss is not persisted"; exit 1; }
+grep -q "takeProfit: document.getElementById('fTakeProfit')" public/js/app.js || { echo "Take Profit is not persisted"; exit 1; }
+grep -q "Waited for high-quality setups" public/js/app.js || { echo "Ten-item discipline checklist is missing"; exit 1; }
+grep -q "type:document.getElementById('nType')" public/js/app.js || { echo "Journal note type is not persisted"; exit 1; }
+
 grep -q 'src="/js/admin.js"' public/index.html || {
   echo "Admin controller script was not added to public/index.html"
   exit 1
