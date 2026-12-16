@@ -187,6 +187,7 @@ node --check public/js/plans.js
 node --check public/js/target-chart.js
 node --check public/js/feature-matrix.js
 node --check public/js/csv-import.js
+node --check public/js/csv-worker.js
 node --check public/js/screenshot-import.js
 node repair/tests/csv-import.test.cjs
 grep -q 'src="/js/admin.js"' public/index.html || {
