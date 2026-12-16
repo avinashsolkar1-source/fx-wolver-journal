@@ -331,10 +331,10 @@ path.write_text(js)
 for html in pathlib.Path("public").rglob("*.html"):
     source = html.read_text()
     # Remove any earlier inline rescue block if the source archive contains it.
-    source = re.sub(r'<script id="fxw-startup-rescue">[\\s\\S]*?</script>\\s*', '', source, flags=re.I)
+    source = re.sub(r'<script id="fxw-startup-rescue">[\s\S]*?</script>\s*', '', source, flags=re.I)
     tag = '<script src="/js/startup-rescue.js?v=csp-safe-startup-20261216"></script>'
     if 'src="/js/startup-rescue.js' not in source:
-        updated, count = re.subn(r'</head\\s*>', tag + '\\n</head>', source, count=1, flags=re.I)
+        updated, count = re.subn(r'</head\s*>', tag + '\n</head>', source, count=1, flags=re.I)
         if count != 1:
             raise SystemExit(f"Could not add CSP-safe startup rescue to {html}: head tag missing")
         source = updated
