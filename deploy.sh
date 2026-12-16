@@ -19,7 +19,7 @@ fi
 sed -i 's/^name = "fxwolver-journal"$/name = "fx-wolver-journal"/' wrangler.toml
 
 # Apply the reviewed cloud-backed frontend over the local-only files in the archive.
-for file in api.js auth.js admin.js plans.js target-chart.js feature-matrix.js csv-import.js csv-worker.js journal-enhancements.js discipline-daily.js discipline-elite.js calendar-control-center.js; do
+for file in api.js auth.js admin.js plans.js target-chart.js feature-matrix.js csv-import.js csv-worker.js journal-enhancements.js discipline-daily.js discipline-elite.js calendar-control-center.js trading-life-studio.js; do
   if [ ! -f "repair/public/js/$file" ]; then
     echo "Missing repair/public/js/$file"
     exit 1
@@ -236,6 +236,21 @@ path.write_text(text)
 PY
 done < <(find public -type f -name '*.html' -print0)
 
+# Load the cloud-backed Trading & Life Studio on the existing authenticated app page.
+while IFS= read -r -d '' html; do
+  if ! grep -q 'src="/js/trading-life-studio.js' "$html"; then
+    python3 - "$html" <<'PY'
+import pathlib, re, sys
+path = pathlib.Path(sys.argv[1])
+text = path.read_text()
+tag = '<script src="/js/trading-life-studio.js"></script>'
+updated, count = re.subn(r'</body\s*>', tag + '\n</body>', text, count=1, flags=re.I)
+if count != 1:
+    raise SystemExit(f"Could not safely inject trading-life-studio.js into {path}")
+path.write_text(updated)
+PY
+  fi
+done < <(find public -type f -name '*.html' -print0)
 # Bust browser caches for the updated app and profile target UI scripts.
 python3 - <<'PY'
 import pathlib, re
@@ -338,6 +353,7 @@ grep -q 'src="/js/journal-enhancements.js' public/index.html || { echo "Notes te
 grep -q 'src="/js/discipline-daily.js' public/index.html || { echo "Daily Discipline script is missing"; exit 1; }
 grep -q 'src="/js/discipline-elite.js' public/index.html || { echo "Discipline Arena script is missing"; exit 1; }
 grep -q 'src="/js/calendar-control-center.js' public/index.html || { echo "Calendar Control Center script is missing"; exit 1; }
+grep -q 'src="/js/trading-life-studio.js' public/index.html || { echo "Trading & Life Studio script is missing"; exit 1; }
 node repair/tests/csv-import.test.cjs
 grep -q 'src="/js/csv-import.js' public/index.html || { echo "CSV importer script is missing from the page"; exit 1; }
 test -f public/js/csv-worker.js || { echo "CSV parsing worker is missing"; exit 1; }
