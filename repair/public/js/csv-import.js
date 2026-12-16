@@ -132,7 +132,7 @@ function detectCSVEncoding(bytes){
 }
 async function scanCSV(file,delimiter,onRow,onProgress,encoding='utf-8'){
  const decoder=new TextDecoder(encoding);let row=[],cell='',quoted=false,skipLF=false,buffer='',offset=0;
- const emit=async()=>{if(row.some(v=>String(v).trim())){const result=onRow(row);if(result&&typeof result.then==='function')await result;}row=[];};
+ const emit=()=>{let pending;if(row.some(v=>String(v).trim()))pending=onRow(row);row=[];return pending;};
  const consume=async(final=false)=>{
   let i=0;
   while(i<buffer.length){
@@ -157,6 +157,7 @@ async function scanCSV(file,delimiter,onRow,onProgress,encoding='utf-8'){
   buffer+=decoder.decode(chunk,{stream:offset<file.size});
   if(onProgress)onProgress(offset,file.size);
   await consume(false);
+  // Yield to the browser between small chunks so the rest of the app remains clickable.
   await new Promise(resolve=>setTimeout(resolve,0));
  }
  buffer+=decoder.decode();
@@ -253,18 +254,18 @@ function stableImportId(t){const value=signature(t);let hash=2166136261;for(let 
 function formatBytes(bytes){return Math.round(bytes/1024).toLocaleString()+' KB';}
 async function save(){
  const button=$('fxwCsvSave');if(!parsed||!activeFile||!parsed.rowCount)return;
- if(activeFile.size>6*1024*1024){setStatus('This CSV exceeds the 6 MB limit. Please choose a smaller file.',true);return;}
+ if(activeFile.size>25*1024*1024){setStatus('This CSV exceeds the 25 MB limit. Please choose a smaller file.',true);return;}
  if(typeof DB==='undefined'||typeof DB.putMany!=='function'){setStatus('Batch journal storage is not ready. Please reload and try again.',true);return;}
  const uid=typeof activeUid==='function'?activeUid():(localStorage.getItem('fxw_active_uid')||'guest');
  button.disabled=true;$('fxwCsvPreview').disabled=true;$('fxwCsvCancel').hidden=false;$('fxwCsvCancel').disabled=false;cancelImport=false;const progress=$('fxwCsvProgress');progress.hidden=false;progress.value=0;setStatus('Preparing secure batch import…');
  let saved=0,duplicates=0,failed=0,scanned=0,batch=[];
- const BATCH_SIZE=25;
+ const BATCH_SIZE=10;
  const flush=async()=>{if(!batch.length)return;const current=batch;batch=[];await DB.putMany('journal_trades',uid,current);saved+=current.length;};
  try{
   // Avoid pulling the entire journal into memory before a CSV import.
   const seen=new Set();
   let header=true,lastProgress=0;
-  await scanCSV(activeFile,parsed.delimiter,async row=>{
+  await scanCSV(activeFile,parsed.delimiter,row=>{
    if(cancelImport)return;
    if(header){header=false;return;}
    const t=mappedRow(row);scanned++;if(!t.symbol){failed++;return;}
@@ -272,8 +273,8 @@ async function save(){
    const id=stableImportId(t);
    const record={...t,id,source:'csv_import',importedAt:new Date().toISOString(),status:'closed'};
    batch.push({id,data:record});
-   if(batch.length>=BATCH_SIZE)await flush();
-   if(scanned%100===0)setStatus((cancelImport?'Stopping… ':'Importing… ')+formatBytes(activeFile.size)+' · '+scanned.toLocaleString()+'/'+parsed.rowCount.toLocaleString()+' rows scanned; '+saved.toLocaleString()+' safely saved.');
+   if(batch.length>=BATCH_SIZE)return flush();
+   if(scanned%2000===0)setStatus((cancelImport?'Stopping… ':'Importing… ')+formatBytes(activeFile.size)+' · '+scanned.toLocaleString()+'/'+parsed.rowCount.toLocaleString()+' rows scanned; '+saved.toLocaleString()+' safely saved.');
   },(bytes,total)=>{if(bytes-lastProgress>=128*1024||bytes===total){lastProgress=bytes;const pct=Math.round(bytes/Math.max(1,total)*100);progress.value=pct;setStatus('Importing… '+formatBytes(bytes)+' / '+formatBytes(total)+' ('+pct+'%) · '+scanned.toLocaleString()+' rows scanned · '+saved.toLocaleString()+' saved');}},csvEncoding);
 
   await flush();
