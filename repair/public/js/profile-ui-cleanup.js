@@ -17,24 +17,16 @@ function isProfileContext(node){
  return false;
 }
 function cleanProfileCsvUploads(){
- // The only permitted importer location is the dedicated New Trade dialog.
- document.querySelectorAll('#fxwCsvImport').forEach(panel=>{if(!panel.closest('#dlg'))panel.remove();});
- // Remove legacy/static uploader cards wherever they were rendered outside New Trade.
- document.querySelectorAll('section,article,.card,.panel,.form-group,.form-row').forEach(panel=>{
-  if(panel.closest('#dlg')||panel.closest('#fxwStudioOverlay'))return;
+ // Remove the complete uploader panel whenever it belongs to Profile, including a shared #dlg wrapper.
+ document.querySelectorAll('#fxwCsvImport,section,article,.card,.panel,.form-group,.form-row').forEach(panel=>{
+  if(panel.closest('#fxwStudioOverlay'))return;
+  if(panel.closest('#dlg')&&!isProfileContext(panel))return;
   const text=(panel.innerText||panel.textContent||'').replace(/\s+/g,' ').trim();
-  if(/Trade data import/i.test(text)&&/Import trades from CSV/i.test(text)&&/Drop your broker CSV here/i.test(text))panel.remove();
- });
- // Broker CSV pickers are removed by their accept type even if their wrapper is unusual.
- document.querySelectorAll('input[accept*=".csv"],input[accept*="text/csv"]').forEach(input=>{
-  if(input.id==='fxwCsvFile'&&input.closest('#dlg'))return;
-  const wrapper=input.closest('.full,.form-group,.form-row,.field,label');
-  if(wrapper&&wrapper.parentElement)wrapper.remove();
-  input.remove();
+  const isUploader=/Trade data import/i.test(text)&&/Import trades from CSV/i.test(text)&&/Drop your broker CSV here/i.test(text);
+  if(isProfileContext(panel)&&(panel.matches('#fxwCsvImport')||isUploader))panel.remove();
  });
  document.querySelectorAll('input[type="file"]').forEach(input=>{
-  // Preserve only the dedicated New Trade CSV picker and image uploads.
-  if(input.id==='fxwCsvFile'&&input.closest('#dlg'))return;
+  if(!isProfileContext(input))return;
   const meta=[input.id,input.name,input.accept,input.getAttribute('data-import'),input.getAttribute('aria-label'),input.title].join(' ').toLowerCase();
   const nearby=(input.parentElement?.textContent||'')+' '+(input.closest('label')?.textContent||'');
   if(!/csv|spreadsheet|trade history|broker|import trades/.test(meta+' '+nearby))return;
