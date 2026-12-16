@@ -306,7 +306,17 @@ js = r"""(function(){
     auth.style.setProperty('inset','0','important');
     auth.style.setProperty('overflow','auto','important');
     auth.style.setProperty('z-index','2147483647','important');
-    try { if (window.FXIntro && typeof window.FXIntro.hideSplash === 'function') window.FXIntro.hideSplash(); } catch(e) {}
+    // Hide the blocking splash synchronously. FXIntro.hideSplash() waits on an
+    // animation promise and can fail before resolving if a canvas/context errors.
+    var splash = document.getElementById('splash');
+    if (splash) {
+      splash.classList.add('hide');
+      splash.hidden = true;
+      splash.style.setProperty('display','none','important');
+      splash.style.setProperty('visibility','hidden','important');
+      splash.style.setProperty('opacity','0','important');
+      splash.style.setProperty('pointer-events','none','important');
+    }
     var msg = document.getElementById('authMsg');
     if (msg && !window.supabaseClient) {
       msg.hidden = false;
@@ -335,6 +345,21 @@ for html in pathlib.Path("public").rglob("*.html"):
     print(f"Installed CSP-safe startup rescue in {html}")
 PY
 node --check public/js/startup-rescue.js
+# Startup smoke checks: the login UI and the rescue must exist in the final assets.
+python3 - <<'PY'
+from pathlib import Path
+html = Path("public/index.html").read_text()
+rescue = Path("public/js/startup-rescue.js").read_text()
+for token in ('id="splash"', 'id="authScreen"', 'id="loginForm"', 'id="loginBtn"'):
+    if token not in html:
+        raise SystemExit("Startup smoke check failed: missing " + token)
+for token in ("getElementById('authScreen')", "getElementById('splash')", "display','none','important'", "2147483647"):
+    if token not in rescue:
+        raise SystemExit("Startup rescue smoke check failed: missing " + token)
+if 'src="/js/startup-rescue.js' not in html:
+    raise SystemExit("Startup rescue script is not referenced by index.html")
+print("Startup smoke checks passed: splash can be hidden and sign-in form is present.")
+PY
 
 # Bust browser caches for the updated app and profile target UI scripts.
 python3 - <<'PY'
