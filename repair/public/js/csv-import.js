@@ -146,7 +146,7 @@ async function scanCSV(file,delimiter,onRow,onProgress,encoding='utf-8'){
     }else cell+=ch;
    }else if(ch==='"')quoted=true;
    else if(ch===delimiter){row.push(cell);cell='';}
-   else if(ch==='\r'||ch==='\n'){row.push(cell);cell='';await emit();if(ch==='\r')skipLF=true;}
+   else if(ch==='\r'||ch==='\n'){row.push(cell);cell='';const pending=emit();if(pending&&typeof pending.then==='function')await pending;if(ch==='\r')skipLF=true;}
    else cell+=ch;
    i++;
   }
@@ -162,7 +162,7 @@ async function scanCSV(file,delimiter,onRow,onProgress,encoding='utf-8'){
  }
  buffer+=decoder.decode();
  await consume(true);
- row.push(cell);await emit();
+ row.push(cell);const pending=emit();if(pending&&typeof pending.then==='function')await pending;
 }
 async function preview(){
  const token=++previewToken,file=$('fxwCsvFile').files[0];if(!file){setStatus('Please choose a CSV file first.',true);return;}
