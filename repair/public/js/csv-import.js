@@ -74,8 +74,7 @@ function preview(){
    headers=rows[0].map((h,i)=>String(h||('Column '+(i+1))).trim());parsed=rows.slice(1).filter(r=>r.some(x=>String(x).trim()));
    mapped={};
    for(const key of Object.keys(aliases)){const ix=headers.findIndex(h=>aliases[key].includes(norm(h)));if(ix>=0)mapped[key]=String(ix);}
-   if(!mapped.symbol)throw Error('Could not identify the Symbol / Instrument column. Please use a broker trade-history CSV with a symbol column.');
-   renderMapping();renderPreview();$('fxwCsvSave').disabled=false;
+   renderMapping();renderPreview();
    setStatus(parsed.length+' rows found. Check the column matching and preview, then import.');
   }catch(e){parsed=null;$('fxwCsvSave').disabled=true;setStatus(e.message||'Could not read this CSV.',true);}
  };
@@ -94,6 +93,8 @@ function mappedRow(row){
 }
 function renderPreview(){
  previewRows=parsed.map(mappedRow).filter(x=>x.symbol);
+ $('fxwCsvSave').disabled=previewRows.length===0;
+ if(!previewRows.length)setStatus('Please map the Symbol / Instrument field above to continue.');
  const show=previewRows.slice(0,8);
  $('fxwCsvTable').innerHTML='<div class="fxw-ci-status">Preview: '+previewRows.length+' usable rows (showing '+show.length+')</div><div style="overflow:auto"><table><thead><tr><th>Date</th><th>Symbol</th><th>Side</th><th>Qty</th><th>Entry</th><th>Exit</th><th>P&amp;L</th></tr></thead><tbody>'+show.map(x=>'<tr><td>'+esc(x.date||'—')+'</td><td>'+esc(x.symbol)+'</td><td>'+esc(x.side||'—')+'</td><td>'+esc(x.quantity??'—')+'</td><td>'+esc(x.entry??'—')+'</td><td>'+esc(x.exit??'—')+'</td><td>'+esc(x.pnl??'—')+'</td></tr>').join('')+'</tbody></table></div>';
 }
