@@ -260,7 +260,7 @@ const { chromium } = require('playwright');
     await authPage.locator('#fxwStudioHistory .fxw-studio-mini.danger').first().click();
     await authPage.waitForFunction(() => document.querySelector('#fxwStudioStatus')?.textContent === 'Record deleted.', null, { timeout: 10000 });
     const visibleAfterDelete = await authPage.locator('#fxwStudioHistory .fxw-studio-record').count();
-    if (visibleAfterDelete !== 7) throw new Error('Studio history did not refresh after delete: ' + visibleAfterDelete);
+    if (visibleAfterDelete !== 0) throw new Error('Deleted section history should be empty: ' + visibleAfterDelete);
     const remaining = Array.from(mockJournal.values()).filter(row => row.client_id.startsWith('fxw_studio_records:') && !row.deleted);
     if (remaining.length !== 7) throw new Error('Studio delete did not persist through the journal RPC.');
     await authPage.reload({ waitUntil: 'domcontentloaded' });
