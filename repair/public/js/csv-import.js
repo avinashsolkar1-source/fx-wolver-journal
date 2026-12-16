@@ -194,7 +194,8 @@ async function scanCSV(file,delimiter,onRow,onProgress,encoding='utf-8'){
 async function preview(){
  const token=++previewToken,file=$('fxwCsvFile').files[0];if(!file){setStatus('Please choose a CSV file first.',true);return;}
  if(!/\.(csv|txt)$/i.test(file.name)&&file.type!=='text/csv'&&file.type!=='text/plain'){setStatus('Please choose a CSV or TXT file.',true);return;}
- const MAX_CSV_BYTES=25*1024*1024;\n const MAX_CSV_ROWS=10000;
+ const MAX_CSV_BYTES=25*1024*1024;
+ const MAX_CSV_ROWS=10000;
  if(file.size>MAX_CSV_BYTES){setStatus('CSV is '+(file.size/1048576).toFixed(2)+' MB. Maximum supported size is 25 MB. Please split the export into smaller files.',true);$('fxwCsvFile').value='';return;}
  activeFile=file;parsed=[];previewRows=[];previewSample=[];$('fxwCsvSave').disabled=true;$('fxwCsvPreview').disabled=true;
  setStatus('Reading CSV… 0 KB / '+formatBytes(file.size)+' (0%)');
