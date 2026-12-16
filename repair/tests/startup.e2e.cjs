@@ -96,6 +96,21 @@ const { chromium } = require('playwright');
     );
     if (!sdkReady) throw new Error('Supabase browser SDK did not load; sign-in cannot work.');
 
+    // Prove the real Auth endpoint responds and the login form is wired.
+    // This uses a reserved .invalid address and does not touch a real account.
+    await page.locator('#lEmail').fill('fxw-startup-probe@example.invalid');
+    await page.locator('#lPass').fill('NotARealPassword-Startup-Probe');
+    await page.locator('#loginBtn').click();
+    await page.waitForFunction(() => {
+      const message = document.querySelector('#authMsg');
+      return !!message && !message.hidden && !!message.textContent.trim() &&
+        message.textContent.trim() !== 'Signing in…';
+    }, { timeout: 20000 });
+    const authProbe = await page.locator('#authMsg').innerText();
+    if (/network request failed|failed to fetch|load failed/i.test(authProbe)) {
+      throw new Error('Supabase Auth endpoint was not reachable from the production browser: ' + authProbe);
+    }
+
     const result = await page.evaluate(() => ({
       title: document.title,
       loginVisible: (() => {
