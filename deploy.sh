@@ -66,9 +66,11 @@ css = """
 }
 """
 if "FXWOLVER auth layout repair" not in html:
-    if re.search(r"</head\\s*>", html, flags=re.I) is None:
-        raise SystemExit("Could not insert auth button layout repair into index.html: closing head tag missing")
-    html = re.sub(r"</head\\s*>", lambda _: "<style>\\n" + css + "\\n</style>\\n</head>", html, count=1, flags=re.I)
+    # Some original archive builds omit a closing head tag; put the style in body.
+    updated, count = re.subn(r"</body\\s*>", lambda _: "<style>\\n" + css + "\\n</style>\\n</body>", html, count=1, flags=re.I)
+    if count != 1:
+        raise SystemExit("Could not insert auth button layout repair into index.html: closing body tag missing")
+    html = updated
 path.write_text(html)
 print("Restored full-width Login and Create Account buttons.")
 PY
