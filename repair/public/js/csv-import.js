@@ -16,14 +16,15 @@ const aliases={
  notes:['comment','notes','memo','description','strategy']
 };
 function norm(s){return String(s||'').replace(/^\uFEFF/,'').trim().toLowerCase().replace(/[_-]+/g,' ').replace(/\s+/g,' ');}
-function parseCSV(text,delimiter){
+async function parseCSV(text,delimiter){
  const rows=[];let row=[],cell='',quoted=false;
- for(let i=0;i<text.length;i++){const c=text[i];
-  if(quoted){if(c==='"'&&text[i+1]==='"'){cell+='"';i++;}else if(c==='"')quoted=false;else cell+=c;}
-  else if(c==='"')quoted=true;
-  else if(c===delimiter){row.push(cell);cell='';}
-  else if(c==='\n'||c==='\r'){if(c==='\r'&&text[i+1]==='\n')i++;row.push(cell);cell='';if(row.some(v=>String(v).trim()))rows.push(row);row=[];}
-  else cell+=c;
+ for(let i=0;i<text.length;i++){const ch=text[i];
+  if(quoted){if(ch==='"'&&text[i+1]==='"'){cell+='"';i++;}else if(ch==='"')quoted=false;else cell+=ch;}
+  else if(ch==='"')quoted=true;
+  else if(ch===delimiter){row.push(cell);cell='';}
+  else if(ch==='\n'||ch==='\r'){if(ch==='\r'&&text[i+1]==='\n')i++;row.push(cell);cell='';if(row.some(v=>String(v).trim()))rows.push(row);row=[];}
+  else cell+=ch;
+  if(i>0&&i%100000===0)await new Promise(resolve=>setTimeout(resolve,0));
  }
  row.push(cell);if(row.some(v=>String(v).trim()))rows.push(row);
  return rows;
@@ -124,9 +125,9 @@ function setStatus(s,bad){const el=$('fxwCsvStatus');if(el){el.textContent=s;el.
 function preview(){
  const file=$('fxwCsvFile').files[0];if(!file){setStatus('Please choose a CSV file first.',true);return;}
  const reader=new FileReader();
- reader.onload=()=>{
+ reader.onload=async()=>{
   try{
-   const raw=String(reader.result||'').replace(/^\uFEFF/,'');const rows=parseCSV(raw,detectDelimiter(raw));
+   const raw=String(reader.result||'').replace(/^\uFEFF/,'');const rows=await parseCSV(raw,detectDelimiter(raw));
    if(rows.length<2)throw Error('CSV must contain a header row and at least one trade row.');
    headers=rows[0].map((h,i)=>String(h||('Column '+(i+1))).trim());parsed=rows.slice(1).filter(r=>r.some(x=>String(x).trim()));
    mapped={};
@@ -188,8 +189,16 @@ function fillNewTradeForm(trade){
  let count=0;for(const [key,value] of Object.entries(values))if(setFormField(key,value))count++;
  return count;
 }
-function renderPreview(){
- previewRows=parsed.map(mappedRow).filter(x=>x.symbol);
+let previewRenderToken=0;
+async function renderPreview(){
+ const token=++previewRenderToken;
+ previewRows=[];
+ for(let i=0;i<parsed.length;i+=5000){
+  previewRows.push(...parsed.slice(i,i+5000).map(mappedRow).filter(x=>x.symbol));
+  if(token!==previewRenderToken)return;
+  if(i+5000<parsed.length)await new Promise(resolve=>setTimeout(resolve,0));
+ }
+ if(token!==previewRenderToken)return;
  $('fxwCsvSave').disabled=previewRows.length===0;
  if(!previewRows.length)setStatus('Please map the Symbol / Instrument field above to continue.');
  const show=previewRows.slice(0,8);
