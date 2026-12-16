@@ -318,6 +318,17 @@ if 'id="disciplineMotivation"' not in html:
     html = html.replace(anchor, motivation, 1)
 page.write_text(html)
 print("Updated the original Discipline checklist to five habits and added motivation in the same section.")
+
+# The daily quote is rendered by discipline-daily.js; remove the old fixed quote banner.
+python3 - <<'PY'
+import pathlib, re
+page = pathlib.Path("public/index.html")
+html = page.read_text()
+html, count = re.subn(r'\\s*<div id="disciplineMotivation"[^>]*>.*?</div>\\s*(?=</section>|<)', '', html, count=1, flags=re.S)
+if count:
+    page.write_text(html)
+    print("Removed the fixed motivation line; daily rotation is handled by the Discipline toolkit.")
+PY
 PY
 
 # Fail safely if the public JavaScript is invalid or the admin controller was not included.
