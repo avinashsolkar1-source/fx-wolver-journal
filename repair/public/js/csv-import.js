@@ -31,11 +31,20 @@ function parseCSV(text,delimiter){
 function detectDelimiter(text){const first=(text.split(/\r?\n/).find(x=>x.trim())||'');return [',',';','\t'].map(d=>({d,n:(first.match(new RegExp(d==='\t'?'\\t':d===';'?';':',','g'))||[]).length})).sort((a,b)=>b.n-a.n)[0].d;}
 function num(v){if(v==null)return null;let s=String(v).trim().replace(/[,$€£₹\s]/g,'');if(!s||s==='-'||s==='—')return null;const par=/^\(.*\)$/.test(s);s=s.replace(/[()]/g,'');const n=Number(s);return Number.isFinite(n)?(par?-n:n):null;}
 function dateValue(v){if(!v)return '';const s=String(v).trim();if(/^\d{4}[-/]\d{1,2}[-/]\d{1,2}/.test(s))return s.replace(' ','T');const d=new Date(s);return Number.isNaN(d.getTime())?s:d.toISOString();}
-function findView(){
- const tabs=$('mainTabs');let view=null;
- if(tabs){const b=[...tabs.querySelectorAll('button[data-tab]')].find(x=>/trade|journal/i.test((x.dataset.tab||'')+' '+x.textContent));if(b)view=$('v-'+b.dataset.tab);}
- if(view)return view;
- return $('v-trades')||$('v-journal')||$('v-trade')||null;
+function findNewTradeForm(){
+ const visible=el=>!!(el&&el.getBoundingClientRect().width&&el.getBoundingClientRect().height);
+ const dialogs=[...document.querySelectorAll('dialog,[role="dialog"],.modal,.modal-content,.dialog')].filter(visible);
+ const roots=dialogs.length?dialogs:[document];
+ for(const root of roots){
+  const forms=[...root.querySelectorAll('form')].filter(visible);
+  for(const form of forms){
+   const fields=[...form.querySelectorAll('input,select,textarea')];
+   const hints=fields.map(x=>[x.id,x.name,x.placeholder,x.getAttribute('aria-label')].join(' ')).join(' ').toLowerCase();
+   const labels=(form.innerText||'').toLowerCase();
+   if(/symbol|instrument|entry|price|lot|quantity/.test(hints+' '+labels))return form;
+  }
+ }
+ return null;
 }
 function styles(){if($('fxwCsvStyles'))return;const s=document.createElement('style');s.id='fxwCsvStyles';s.textContent=`
 #fxwCsvImport{margin:0 0 14px;padding:16px;border:1px solid var(--line);border-radius:14px;background:var(--panel);font:inherit}
@@ -53,12 +62,12 @@ function styles(){if($('fxwCsvStyles'))return;const s=document.createElement('st
 #fxwCsvImport .fxw-ci-map select{width:100%;min-width:0;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text)}
 `;document.head.appendChild(s);}
 function mount(){
- const view=findView();if(!view||$('fxwCsvImport'))return;
+ const form=findNewTradeForm();if(!form||$('fxwCsvImport'))return;
  styles();
  const card=document.createElement('section');card.id='fxwCsvImport';
- card.innerHTML='<div class="fxw-ci-title">Import trades from CSV</div><p class="fxw-ci-sub">Upload exports from MetaTrader, TradingView, Binance or another broker. We detect common columns automatically and let you match columns before importing.</p><div class="fxw-ci-actions"><input id="fxwCsvFile" type="file" accept=".csv,text/csv,.txt,text/plain"><button id="fxwCsvPreview" type="button">Preview CSV</button><button id="fxwCsvSave" class="primary" type="button" disabled>Import trades</button></div><div id="fxwCsvMap" class="fxw-ci-map" hidden></div><div id="fxwCsvStatus" class="fxw-ci-status" role="status">Your original journal data will not be overwritten.</div><div id="fxwCsvTable"></div>';
- const anchor=view.querySelector('form,.toolbar,.stats,h1,h2,h3')||view.firstElementChild;
- if(anchor)anchor.insertAdjacentElement('beforebegin',card);else view.insertBefore(card,view.firstChild);
+ card.innerHTML='<div class="fxw-ci-title">Import trades from CSV</div><p class="fxw-ci-sub">Upload your broker trade export here. Trade details such as Buy/Sell, lot size, entry, exit and profit/loss are detected automatically and added to your journal. You can add your notes and use the existing screenshot option separately.</p><div class="fxw-ci-actions"><input id="fxwCsvFile" type="file" accept=".csv,text/csv,.txt,text/plain"><button id="fxwCsvPreview" type="button">Preview CSV</button><button id="fxwCsvSave" class="primary" type="button" disabled>Import trades</button></div><div id="fxwCsvMap" class="fxw-ci-map" hidden></div><div id="fxwCsvStatus" class="fxw-ci-status" role="status">CSV import is available inside New Trade.</div><div id="fxwCsvTable"></div>';
+ const submit=form.querySelector('button[type="submit"],input[type="submit"]');
+ if(submit)submit.insertAdjacentElement('beforebegin',card);else form.insertBefore(card,form.firstChild);
  $('fxwCsvPreview').addEventListener('click',preview);
  $('fxwCsvSave').addEventListener('click',save);
 }
