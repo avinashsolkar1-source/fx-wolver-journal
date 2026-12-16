@@ -30,6 +30,10 @@ const { chromium } = require('playwright');
     if (!response || !response.ok()) {
       throw new Error('Production page returned HTTP ' + (response && response.status()));
     }
+    const servedBuild = response.headers()['x-fxw-build-id'];
+    if (servedBuild !== process.env.GITHUB_SHA) {
+      throw new Error('Production HTML build mismatch: expected ' + process.env.GITHUB_SHA + ', received ' + servedBuild);
+    }
 
     let domReady = true;
     try { await page.waitForLoadState('domcontentloaded', { timeout: 15000 }); }
