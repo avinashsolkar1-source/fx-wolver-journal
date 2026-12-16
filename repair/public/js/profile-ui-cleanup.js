@@ -33,7 +33,7 @@ function cleanProfileCsvUploads(){
   if(!/csv|spreadsheet|trade history|broker|import trades|text\\/csv/.test(meta+' '+nearby))return;
   const wrapper=input.closest('.full,.form-group,.form-row,.field,label')||input;
   if(wrapper!==input&&wrapper.parentElement)wrapper.remove();else input.remove();
- });;
+ });
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',cleanProfileCsvUploads,{once:true});else cleanProfileCsvUploads();
 if(document.documentElement)new MutationObserver(cleanProfileCsvUploads).observe(document.documentElement,{childList:true,subtree:true});
