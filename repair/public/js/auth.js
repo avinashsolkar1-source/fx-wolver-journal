@@ -7,7 +7,16 @@
   if (oldUid && oldUid.startsWith('local_') && !localStorage.getItem('fxw_legacy_uid')) localStorage.setItem('fxw_legacy_uid', oldUid);
   function show(which) {
     screens.forEach(id => { const el=$(id); if(el) el.hidden=(id!==which); });
-    if(window.FXIntro){ FXIntro.bg(which!=='appRoot'); FXIntro.hideSplash(); }
+    // Intro artwork is decorative only. A canvas/GPU failure must never abort
+    // auth setup or leave the sign-in screen behind the security splash.
+    if(window.FXIntro){
+      try { FXIntro.bg(which!=='appRoot'); }
+      catch(error){ console.warn('[FXWOLVER] Intro background unavailable:',error); }
+      try {
+        const hiding = FXIntro.hideSplash();
+        if(hiding && typeof hiding.catch==='function') hiding.catch(error=>console.warn('[FXWOLVER] Splash animation could not finish:',error));
+      } catch(error){ console.warn('[FXWOLVER] Splash animation unavailable:',error); }
+    }
   }
   // Reveal the sign-in screen immediately; cloud session restoration must never gate the first paint.
   show('authScreen');
