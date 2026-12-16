@@ -9,6 +9,8 @@
     screens.forEach(id => { const el=$(id); if(el) el.hidden=(id!==which); });
     if(window.FXIntro){ FXIntro.bg(which!=='appRoot'); FXIntro.hideSplash(); }
   }
+  // Reveal the sign-in screen immediately; cloud session restoration must never gate the first paint.
+  show('authScreen');
   function panel(name) {
     document.querySelectorAll('#authScreen [data-panel]').forEach(f=>f.hidden=f.dataset.panel!==name);
     document.querySelectorAll('#authTabs button').forEach(b=>b.classList.toggle('on',b.dataset.ap===name));
