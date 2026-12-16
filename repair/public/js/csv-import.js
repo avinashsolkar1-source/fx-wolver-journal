@@ -107,12 +107,12 @@ function mount(){
  $('fxwCsvPreview').addEventListener('click',preview);
  $('fxwCsvFile').addEventListener('change',()=>{if($('fxwCsvFile').files[0])preview();});
  const drop=$('fxwCsvDrop');
- const acceptCsv=file=>{if(!file)return;if(!/\\.(csv|txt)$/i.test(file.name)&&file.type!=='text/csv'&&file.type!=='text/plain'){setStatus('Please drop a CSV or TXT export file.',true);return;}const dt=new DataTransfer();dt.items.add(file);$('fxwCsvFile').files=dt.files;preview();};
+ const acceptCsv=file=>{if(!file)return;if(!/\.(csv|txt)$/i.test(file.name)&&file.type!=='text/csv'&&file.type!=='text/plain'){setStatus('Please drop a CSV or TXT export file.',true);return;}const dt=new DataTransfer();dt.items.add(file);$('fxwCsvFile').files=dt.files;preview();};
  drop.addEventListener('click',()=> $('fxwCsvFile').click());
  drop.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('fxwCsvFile').click();}});
  ['dragenter','dragover'].forEach(type=>drop.addEventListener(type,e=>{e.preventDefault();e.stopPropagation();card.classList.add('fxw-ci-drag');}));
  ['dragleave','dragend'].forEach(type=>drop.addEventListener(type,e=>{e.preventDefault();if(!drop.contains(e.relatedTarget))card.classList.remove('fxw-ci-drag');}));
- drop.addEventListener('drop',e=>{e.preventDefault();e.stopPropagation();card.classList.remove('fxw-ci-drag');acceptCsv([...(e.dataTransfer?.files||[])].find(file=>/\\.(csv|txt)$/i.test(file.name)||file.type==='text/csv'||file.type==='text/plain'));});
+ drop.addEventListener('drop',e=>{e.preventDefault();e.stopPropagation();card.classList.remove('fxw-ci-drag');acceptCsv([...(e.dataTransfer?.files||[])].find(file=>/\.(csv|txt)$/i.test(file.name)||file.type==='text/csv'||file.type==='text/plain'));});
  $('fxwCsvSave').addEventListener('click',save);
  const dlg=$('dlg');
  if(dlg&&!dlg.dataset.fxwImageDropUi){dlg.dataset.fxwImageDropUi='1';const hasImage=e=>[...(e.dataTransfer?.items||[])].some(x=>x.kind==='file'&&x.type?.startsWith('image/'))||[...(e.dataTransfer?.files||[])].some(x=>x.type?.startsWith('image/'));['dragenter','dragover'].forEach(type=>dlg.addEventListener(type,e=>{if(!hasImage(e))return;e.preventDefault();dlg.classList.add('fxw-image-drag-active');},true));dlg.addEventListener('dragleave',e=>{if(!dlg.contains(e.relatedTarget))dlg.classList.remove('fxw-image-drag-active');},true);dlg.addEventListener('drop',e=>{if(hasImage(e)){e.preventDefault();dlg.classList.remove('fxw-image-drag-active');}},true);}
