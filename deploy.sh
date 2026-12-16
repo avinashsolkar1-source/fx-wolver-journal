@@ -269,7 +269,9 @@ node --check public/js/plans.js
 node --check public/js/target-chart.js
 node --check public/js/feature-matrix.js
 node --check public/js/csv-import.js
-node --check public/js/csv-worker.js\nnode --check public/js/journal-enhancements.js\nnode --check public/js/discipline-notes.js
+node --check public/js/csv-worker.js
+node --check public/js/journal-enhancements.js
+node --check public/js/discipline-notes.js
 grep -q 'src="/js/journal-enhancements.js' public/index.html || { echo "Notes templates script is missing"; exit 1; }
 grep -q 'src="/js/discipline-notes.js' public/index.html || { echo "Discipline checklist script is missing"; exit 1; }
 node repair/tests/csv-import.test.cjs
