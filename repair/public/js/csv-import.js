@@ -32,7 +32,7 @@ async function parseCSV(text,delimiter){
  return rows;
 }
 function num(v){if(v==null)return null;let s=String(v).trim().replace(/[,$€£₹\s]/g,'');if(!s||s==='-'||s==='—')return null;const par=/^\(.*\)$/.test(s);s=s.replace(/[()]/g,'');const n=Number(s);return Number.isFinite(n)?(par?-n:n):null;}
-function dateValue(v){if(!v)return '';const s=String(v).trim();if(/^\d{4}[-/]\d{1,2}[-/]\d{1,2}/.test(s))return s.replace(/\//g,'-').slice(0,10);const d=new Date(s);return Number.isNaN(d.getTime())?s:d.toISOString().slice(0,10);}
+function dateValue(v){if(!v)return '';const s=String(v).trim();if(/^\d{4}[-/]\d{1,2}[-/]\d{1,2}/.test(s)){const iso=s.replace(/\//g,'-').slice(0,10);const d=new Date(iso+'T00:00:00');return Number.isNaN(d.getTime())?'':d.toISOString().slice(0,10);}const d=new Date(s);return Number.isNaN(d.getTime())?'':d.toISOString().slice(0,10);}
 function findNewTradeForm(){
  const visible=el=>!!(el&&el.getBoundingClientRect().width&&el.getBoundingClientRect().height);
  const dialogs=[...document.querySelectorAll('dialog,[role="dialog"],.modal,.modal-content,.dialog')].filter(visible);
