@@ -19,7 +19,7 @@ fi
 sed -i 's/^name = "fxwolver-journal"$/name = "fx-wolver-journal"/' wrangler.toml
 
 # Apply the reviewed cloud-backed frontend over the local-only files in the archive.
-for file in api.js auth.js admin.js plans.js target-chart.js feature-matrix.js csv-import.js csv-worker.js; do
+for file in api.js auth.js admin.js plans.js target-chart.js feature-matrix.js csv-import.js csv-worker.js journal-enhancements.js discipline-notes.js; do
   if [ ! -f "repair/public/js/$file" ]; then
     echo "Missing repair/public/js/$file"
     exit 1
@@ -173,6 +173,24 @@ PY
   fi
 done < <(find public -type f -name '*.html' -print0)
 
+# Enable the six structured Notes templates and the daily Discipline checklist.
+while IFS= read -r -d '' html; do
+  python3 - "$html" <<'PY'
+import pathlib, re, sys
+path = pathlib.Path(sys.argv[1])
+text = path.read_text()
+for filename in ("journal-enhancements.js", "discipline-notes.js"):
+    if f'src="/js/{filename}' in text:
+        continue
+    tag = f'<script src="/js/{filename}"></script>'
+    updated, count = re.subn(r'</body\\s*>', tag + '\\n</body>', text, count=1, flags=re.I)
+    if count != 1:
+        raise SystemExit(f"Could not safely inject {filename} into {path}")
+    text = updated
+path.write_text(text)
+PY
+done < <(find public -type f -name '*.html' -print0)
+
 # Bust browser caches for the updated app and profile target UI scripts.
 python3 - <<'PY'
 import pathlib, re
@@ -251,7 +269,7 @@ node --check public/js/plans.js
 node --check public/js/target-chart.js
 node --check public/js/feature-matrix.js
 node --check public/js/csv-import.js
-node --check public/js/csv-worker.js
+node --check public/js/csv-worker.js\nnode --check public/js/journal-enhancements.js\nnode --check public/js/discipline-notes.js
 node repair/tests/csv-import.test.cjs
 grep -q 'src="/js/csv-import.js' public/index.html || { echo "CSV importer script is missing from the page"; exit 1; }
 test -f public/js/csv-worker.js || { echo "CSV parsing worker is missing"; exit 1; }
