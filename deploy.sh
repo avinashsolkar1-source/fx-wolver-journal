@@ -159,18 +159,20 @@ cp repair/public/_headers public/_headers
 # Static Assets normally short-circuit the Worker. Run the Worker first so its
 # HTML cache-bypass and Supabase CSP headers are applied to the actual page.
 python3 - <<'PY'
-import pathlib, re
+import pathlib
 path = pathlib.Path("wrangler.toml")
-source = path.read_text()
-if not re.search(r"(?m)^\\[assets\\]\\s*$", source):
+lines = path.read_text().splitlines()
+try:
+    section = lines.index("[assets]")
+except ValueError:
     raise SystemExit("Wrangler assets section is missing")
-if re.search(r"(?m)^run_worker_first\\s*=", source):
-    source = re.sub(r"(?m)^run_worker_first\\s*=.*$", "run_worker_first = true", source, count=1)
+end = next((i for i in range(section + 1, len(lines)) if lines[i].startswith("[")), len(lines))
+found = next((i for i in range(section + 1, end) if lines[i].strip().startswith("run_worker_first")), None)
+if found is None:
+    lines.insert(section + 1, "run_worker_first = true")
 else:
-    source = re.sub(r"(?m)^(\\[assets\\]\\s*)$", r"\\1run_worker_first = true", source, count=1)
-path.write_text(source)
-if not re.search(r"(?m)^run_worker_first = true$", source):
-    raise SystemExit("Could not enable Worker-first asset routing")
+    lines[found] = "run_worker_first = true"
+path.write_text("\n".join(lines) + "\n")
 print("Enabled Worker-first routing for static assets.")
 PY
 
