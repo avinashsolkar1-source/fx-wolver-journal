@@ -109,6 +109,13 @@ jobs:
           tail -180 /tmp/fxw/public/js/app.js
           echo "=== INTRO FINAL 120 LINES ==="
           tail -120 /tmp/fxw/public/js/intro.js
+          echo "=== STARTUP FUNCTION COMPLETE ==="
+          grep -n -E "async function startApp|function startApp|startApp\\s*=" /tmp/fxw/public/js/app.js
+          grep -n -E "async function startApp|function startApp|startApp\\s*=" /tmp/fxw/public/js/app.js | cut -d: -f1 | while read line; do start=$((line-8)); end=$((line+180)); sed -n "${start},${end}p" /tmp/fxw/public/js/app.js; done
+          echo "=== ALL ARRAY PUSH CALLS WITH CONTEXT ==="
+          grep -n -B 5 -A 5 -E "\\.push\\(" /tmp/fxw/public/js/*.js /tmp/fxw/public/index.html | head -1200 || true
+          echo "=== ALL PUSH CALLS ==="
+          grep -n -E "\\.push\\(" /tmp/fxw/public/js/*.js | head -300 || true
           echo "=== APP TOP-LEVEL EXECUTION AND LOOP SEARCH ==="
           grep -n -E '^(while|for\s*\(|setInterval|setTimeout|render\(|startApp\(|Promise\.)|while\s*\(true\)' /tmp/fxw/public/js/app.js /tmp/fxw/public/js/intro.js || true
           echo "=== SUPABASE CONFIG AND API INITIALIZATION ==="
