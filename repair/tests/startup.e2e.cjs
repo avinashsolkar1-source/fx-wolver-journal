@@ -169,19 +169,25 @@ const { chromium } = require('playwright');
           user_metadata: { full_name: 'FXWOLVER E2E' }, created_at: new Date().toISOString() }
       })
     }));
+    const mockJournal = new Map([['journal_trades:legacy-invalid-date', {
+      client_id: 'journal_trades:legacy-invalid-date', data: {
+        id: 'legacy-invalid-date', date: 'not-a-real-date', symbol: 'constructor',
+        direction: '__proto__', setup: 'toString', session: '__proto__',
+        pnl: 0, tags: [], loggedAt: null
+      }, deleted: false
+    }]]);
     await authPage.route('**/rest/v1/rpc/**', async route => {
       const rpc = new URL(route.request().url()).pathname.split('/').pop();
       let data = null;
-      if (rpc === 'fxw_journal_pull') data = [
-        { client_id: 'journal_trades:legacy-invalid-date', data: {
-          id: 'legacy-invalid-date', date: 'not-a-real-date', symbol: 'constructor',
-          direction: '__proto__', setup: 'toString', session: '__proto__',
-          pnl: 0, tags: [], loggedAt: null
-        } }
-      ];
+      if (rpc === 'fxw_journal_pull') data = Array.from(mockJournal.values());
+      else if (rpc === 'fxw_journal_push') {
+        const payload = route.request().postDataJSON()?.p_entries || [];
+        for (const entry of payload) mockJournal.set(entry.client_id, {
+          client_id: entry.client_id, data: entry.data || {}, deleted: entry.deleted === true
+        });
+      }
       else if (rpc === 'fxw_role') data = 'user';
       else if (rpc === 'fxw_access_my_entitlement') data = { status: 'none' };
-      else data = null;
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(data) });
     });
     const authErrors = [];
@@ -203,6 +209,55 @@ const { chromium } = require('playwright');
       throw new Error('Login button is not centered and full-width: ' + JSON.stringify(authLayout));
     }
     if (authErrors.length) throw new Error('Authenticated journal startup browser errors: ' + authErrors.join(' | '));
+
+    // Exercise all eight Trading & Life Studio sections against a deterministic
+    // Supabase RPC mock. This verifies the cloud data-layer contract without
+    // reading or modifying any real user's records.
+    await authPage.waitForFunction(() => {
+      const e = document.querySelector('#fxwStudioLauncher');
+      return !!e && getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().width > 0;
+    }, { timeout: 10000 });
+    await authPage.locator('#fxwStudioLauncher').click();
+    await authPage.waitForFunction(() => {
+      const e = document.querySelector('#fxwStudioOverlay');
+      return !!e && !e.hidden;
+    }, { timeout: 10000 });
+    const studioSections = await authPage.locator('[data-studio-section]').count();
+    if (studioSections !== 8) throw new Error('Trading & Life Studio must contain exactly eight sections; found ' + studioSections);
+    const expectedSections = [
+      'Trading Intelligence','Strategy DNA Lab','Trade Autopsy','What-If Simulator',
+      'Trader Digital Twin','Psychology & Discipline','Life Growth Journal','Growth & Achievement Center'
+    ];
+    const actualSections = await authPage.locator('[data-studio-section]').allTextContents();
+    for (const name of expectedSections) {
+      if (!actualSections.some(label => label.includes(name))) throw new Error('Missing Studio section: ' + name);
+    }
+    for (let i = 0; i < expectedSections.length; i++) {
+      await authPage.locator('[data-studio-section]').nth(i).click();
+      await authPage.locator('#fxwStudioForm input[name="recordTitle"]').fill('E2E ' + expectedSections[i]);
+      const firstTextArea = authPage.locator('#fxwStudioForm textarea').first();
+      if (await firstTextArea.count()) await firstTextArea.fill('Automated cloud persistence verification.');
+      await authPage.locator('#fxwStudioForm button[type="submit"]').click();
+      await authPage.waitForFunction(() => document.querySelector('#fxwStudioStatus')?.textContent === 'Record saved to your account.', { timeout: 10000 });
+    }
+    const savedStudioRows = Array.from(mockJournal.values()).filter(row => row.client_id.startsWith('fxw_studio_records:') && !row.deleted);
+    if (savedStudioRows.length !== 8) throw new Error('Expected eight saved cloud records, found ' + savedStudioRows.length);
+    await authPage.locator('[data-studio-section]').nth(0).click();
+    await authPage.locator('#fxwStudioHistory .fxw-studio-record-main').first().click();
+    await authPage.waitForSelector('#fxwStudioDetail:not([hidden])');
+    await authPage.locator('#fxwStudioDetailEdit').click();
+    await authPage.locator('#fxwStudioForm input[name="recordTitle"]').fill('E2E Edited Trading Intelligence');
+    await authPage.locator('#fxwStudioForm button[type="submit"]').click();
+    await authPage.waitForFunction(() => document.querySelector('#fxwStudioStatus')?.textContent === 'Record saved to your account.', { timeout: 10000 });
+    const edited = Array.from(mockJournal.values()).find(row => row.client_id.startsWith('fxw_studio_records:') && row.data?.title === 'E2E Edited Trading Intelligence');
+    if (!edited) throw new Error('Studio edit did not persist through the journal RPC.');
+    await authPage.locator('#fxwStudioHistory .fxw-studio-mini.danger').first().click();
+    authPage.once('dialog', dialog => dialog.accept());
+    const beforeDelete = Array.from(mockJournal.values()).filter(row => row.client_id.startsWith('fxw_studio_records:') && !row.deleted).length;
+    if (beforeDelete !== 8) throw new Error('Unexpected Studio record count before delete: ' + beforeDelete);
+    await authPage.waitForFunction(() => Array.from(document.querySelectorAll('#fxwStudioHistory .fxw-studio-record')).length === 7, { timeout: 10000 });
+    const remaining = Array.from(mockJournal.values()).filter(row => row.client_id.startsWith('fxw_studio_records:') && !row.deleted);
+    if (remaining.length !== 7) throw new Error('Studio delete did not persist through the journal RPC.');
     await authContext.close();
 
     // Verify every local script is tied to this exact deployment and that a
