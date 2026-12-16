@@ -26,13 +26,14 @@ function cleanProfileCsvUploads(){
   if(/Trade data import/i.test(text)&&/Import trades from CSV/i.test(text)&&/Drop your broker CSV here/i.test(text))panel.remove();
  });
  document.querySelectorAll('input[type="file"]').forEach(input=>{
-  if(!isProfileContext(input))return;
+  // Keep image/profile-photo uploads, and keep CSV only inside the dedicated New Trade dialog.
+  if(input.closest('#dlg')||input.closest('#fxwStudioOverlay'))return;
   const meta=[input.id,input.name,input.accept,input.getAttribute('data-import'),input.getAttribute('aria-label'),input.title].join(' ').toLowerCase();
   const nearby=(input.parentElement?.textContent||'')+' '+(input.closest('label')?.textContent||'');
-  if(!/csv|spreadsheet|trade history|broker|import trades/i.test(meta+' '+nearby))return;
+  if(!/csv|spreadsheet|trade history|broker|import trades|text\\/csv/.test(meta+' '+nearby))return;
   const wrapper=input.closest('.full,.form-group,.form-row,.field,label')||input;
   if(wrapper!==input&&wrapper.parentElement)wrapper.remove();else input.remove();
- });
+ });;
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',cleanProfileCsvUploads,{once:true});else cleanProfileCsvUploads();
 if(document.documentElement)new MutationObserver(cleanProfileCsvUploads).observe(document.documentElement,{childList:true,subtree:true});
