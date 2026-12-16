@@ -99,6 +99,15 @@ const { chromium } = require('playwright');
       !!(window.supabase && typeof window.supabase.createClient === 'function')
     );
     if (!sdkReady) throw new Error('Supabase browser SDK did not load; sign-in cannot work.');
+    const configReady = await page.evaluate(() => !!(window.FXW_CONFIG && window.FXW_CONFIG.SUPABASE_URL && window.FXW_CONFIG.SUPABASE_ANON_KEY));
+    if (!configReady) throw new Error('Supabase browser configuration did not load.');
+    // The app client is a top-level lexical binding, not window.supabaseClient.
+    // Wait beyond the rescue's 5s threshold and ensure no false outage is shown.
+    await page.waitForTimeout(5500);
+    const falseOutage = await page.locator('#authMsg').innerText().catch(() => '');
+    if (/Secure sign-in service did not load/i.test(falseOutage)) {
+      throw new Error('Startup rescue incorrectly reports that the loaded Supabase SDK is missing.');
+    }
 
     // Prove the real Auth endpoint responds and the login form is wired.
     // This uses a reserved .invalid address and does not touch a real account.
