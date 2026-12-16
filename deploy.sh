@@ -255,7 +255,7 @@ node --check public/js/csv-worker.js
 node repair/tests/csv-import.test.cjs
 grep -q 'src="/js/csv-import.js' public/index.html || { echo "CSV importer script is missing from the page"; exit 1; }
 test -f public/js/csv-worker.js || { echo "CSV parsing worker is missing"; exit 1; }
-grep -q 'src="/js/admin.js"' public/index.html || {
+grep -q 'src="/js/admin.js' public/index.html || {
   echo "Admin controller script was not added to public/index.html"
   exit 1
 }
