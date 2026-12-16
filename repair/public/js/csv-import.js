@@ -218,7 +218,7 @@ async function preview(){
 }
 function renderMapping(){
  const box=$('fxwCsvMap');box.hidden=false;
- const fields=[['date','Date / time'],['brokerId','Broker ticket / ID'],['symbol','Symbol'],['side','Buy / sell'],['entry','Entry price'],['exit','Exit price'],['quantity','Volume / quantity'],['stopLoss','Stop Loss'],['takeProfit','Take Profit'],['pnl','Profit / loss'],['commission','Commission / fee'],['swap','Swap / funding'],['notes','Comment'],['brokerId','Broker ticket / ID']];
+ const fields=[['date','Date / time'],['brokerId','Broker ticket / ID'],['symbol','Symbol'],['side','Buy / sell'],['entry','Entry price'],['exit','Exit price'],['quantity','Volume / quantity'],['stopLoss','Stop Loss'],['takeProfit','Take Profit'],['pnl','Profit / loss'],['commission','Commission / fee'],['swap','Swap / funding'],['notes','Comment']];
  box.innerHTML=fields.map(([k,label])=>'<label>'+label+'<select data-fxw-map="'+k+'"><option value="">Not mapped</option>'+headers.map((h,i)=>'<option value="'+i+'" '+(mapped[k]===String(i)?'selected':'')+'>'+esc(h)+'</option>').join('')+'</select></label>').join('');
  box.querySelectorAll('select').forEach(el=>el.addEventListener('change',()=>{mapped[el.dataset.fxwMap]=el.value;renderPreview();}));
 }

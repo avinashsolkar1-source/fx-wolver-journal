@@ -79,14 +79,13 @@ async function parse(bytes, delimiter, encoding='utf-8') {
   const idStart = source.indexOf('function signature(t)');
   const idEnd = source.indexOf('\nfunction formatBytes', idStart);
   assert(idStart >= 0 && idEnd > idStart, 'stable CSV trade IDs must exist');
-  vm.runInNewContext(source.slice(idStart, idEnd) + '\nthis.testStableId=stableImportId;', mapperContext);
+  vm.runInNewContext(source.slice(idStart, idEnd) + '\nthis.testStableId=stableImportId;this.testSignature=signature;', mapperContext);
   const baseTrade = {date:'2026-12-16',symbol:'EURUSD',side:'buy',entry:1.1,exit:1.11,quantity:.2,stopLoss:1.095,takeProfit:1.12,pnl:125};
-  assert.equal(mapperContext.testStableId(baseTrade), mapperContext.testStableId({...baseTrade}));
+  assert.equal(mapperContext.testSignature(baseTrade), mapperContext.testSignature({...baseTrade}), 'duplicate signatures must be stable across uploads');
   assert.equal(mapperContext.testStableId(baseTrade), mapperContext.testStableId({...baseTrade}), 'same trade content must have the same stable ID on every upload');
   assert.notEqual(mapperContext.testStableId(baseTrade), mapperContext.testStableId({...baseTrade,takeProfit:1.13}));
   assert.notEqual(mapperContext.testStableId(baseTrade), mapperContext.testStableId({...baseTrade,brokerId:'DEAL-2002'}), 'broker ticket IDs must distinguish otherwise identical trades');
-  const duplicateIndex=new Set([JSON.stringify([baseTrade.date,baseTrade.symbol,baseTrade.side,baseTrade.entry,baseTrade.exit,baseTrade.quantity,baseTrade.stopLoss,baseTrade.takeProfit,baseTrade.pnl])]);
-  assert(duplicateIndex.has(JSON.stringify([baseTrade.date,baseTrade.symbol,baseTrade.side,baseTrade.entry,baseTrade.exit,baseTrade.quantity,baseTrade.stopLoss,baseTrade.takeProfit,baseTrade.pnl])), 'same imported trade must be recognized by a persistent deduplication index');
+  assert.notEqual(mapperContext.testSignature(baseTrade), mapperContext.testSignature({...baseTrade,brokerId:'DEAL-2002'}), 'unique broker IDs must preserve distinct trades');
 
 
 
