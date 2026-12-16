@@ -83,9 +83,9 @@ function polishTradeActions(form){
  const save=find(/^save(?:\\s+trade)?$/i);
  const ordered=[summary,cancel,save].filter(Boolean);
  if(!ordered.length)return;
- ordered.forEach(el=>footer.appendChild(el));
+ ordered.forEach(el=>{if(el.parentElement!==footer)footer.appendChild(el);});
  const importer=$('fxwCsvImport');
- if(importer&&importer.parentElement===form)importer.insertAdjacentElement('afterend',footer);
+ if(importer&&importer.parentElement===form&&importer.nextElementSibling!==footer)importer.insertAdjacentElement('afterend',footer);
  else if(!footer.isConnected)form.appendChild(footer);
 }
 function mount(){
