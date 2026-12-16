@@ -124,7 +124,7 @@ let parsed=null,headers=[],mapped={},previewRows=[];
 function setStatus(s,bad){const el=$('fxwCsvStatus');if(el){el.textContent=s;el.style.color=bad?'#ef4444':'var(--muted)';}}
 let previewToken=0,activeFile=null,previewSample=[],cancelImport=false;
 function detectDelimiter(text){const first=(text.split(/\r?\n/).find(x=>x.trim())||'');return [',',';','\t'].map(d=>({d,n:(first.match(new RegExp(d==='\t'?'\\\\t':d===';'?';':',','g'))||[]).length})).sort((a,b)=>b.n-a.n)[0].d;}
-async function* streamCSVRows(file,delimiter){
+async function* streamCSVRows(file,delimiter,onProgress){
  const decoder=new TextDecoder('utf-8');let row=[],cell='',quoted=false,skipLF=false,buffer='',offset=0;
  const consume=function*(ch,next){
   if(skipLF){skipLF=false;if(ch==='\n')return;}
@@ -135,8 +135,9 @@ async function* streamCSVRows(file,delimiter){
   else cell+=ch;
  };
  while(offset<file.size){
-  const chunk=await file.slice(offset,Math.min(offset+256*1024,file.size)).arrayBuffer();offset+=chunk.byteLength;
+  const chunk=await file.slice(offset,Math.min(offset+128*1024,file.size)).arrayBuffer();offset+=chunk.byteLength;
   buffer+=decoder.decode(chunk,{stream:offset<file.size});
+  if(onProgress)onProgress(offset,file.size);
   let i=0,limit=buffer.length;
   if(offset<file.size&&quoted&&buffer.endsWith('"'))limit--;
   for(;i<limit;i++){const result=yield* consume(buffer[i],buffer[i+1]);if(result==='skip')i++;}
@@ -152,11 +153,11 @@ async function preview(){
  const MAX_CSV_BYTES=6*1024*1024;
  if(file.size>MAX_CSV_BYTES){setStatus('CSV is '+(file.size/1048576).toFixed(2)+' MB. Maximum supported size is 6 MB. Please split the export into smaller files.',true);$('fxwCsvFile').value='';return;}
  activeFile=file;parsed=[];previewRows=[];previewSample=[];$('fxwCsvSave').disabled=true;$('fxwCsvPreview').disabled=true;
- setStatus('Reading CSV in small chunks… '+(file.size/1048576).toFixed(1)+' MB');
+ setStatus('Reading CSV… 0 KB / '+formatBytes(file.size)+' (0%)');
  try{
   const head=await file.slice(0,65536).text();if(token!==previewToken)return;
-  const delimiter=detectDelimiter(head);let count=0,headerSeen=false;
-  for await(const row of streamCSVRows(file,delimiter)){
+  const delimiter=detectDelimiter(head);let count=0,headerSeen=false,lastProgress=0;
+  for await(const row of streamCSVRows(file,delimiter,(bytes,total)=>{if(bytes-lastProgress>=128*1024||bytes===total){lastProgress=bytes;const pct=Math.round(bytes/Math.max(1,total)*100);setStatus('Reading CSV… '+formatBytes(bytes)+' / '+formatBytes(total)+' ('+pct+'%) · '+count.toLocaleString()+' rows found');}})){
    if(token!==previewToken)return;
    if(!headerSeen){headers=row.map((h,i)=>String(h||('Column '+(i+1))).trim());headerSeen=true;
     mapped={};for(const key of Object.keys(aliases)){const ix=headers.findIndex(h=>aliases[key].includes(norm(h)));if(ix>=0)mapped[key]=String(ix);}
@@ -231,6 +232,8 @@ function renderPreview(){
  if(previewRows.length){const filled=fillNewTradeForm(previewRows[0]);const note=$('fxwCsvStatus');if(note)note.textContent='Preview ready: '+(parsed?.rowCount||0).toLocaleString()+' trades. First trade auto-filled '+filled+' matching fields.';}
 }
 function signature(t){return [t.date,t.symbol,t.side,t.entry,t.exit,t.quantity,t.pnl].join('|').toLowerCase();}
+function stableImportId(t){const value=signature(t);let hash=2166136261;for(let i=0;i<value.length;i++){hash^=value.charCodeAt(i);hash=Math.imul(hash,16777619);}return 'csv_'+(hash>>>0).toString(36);}
+function formatBytes(bytes){return Math.round(bytes/1024).toLocaleString()+' KB';}
 async function save(){
  const button=$('fxwCsvSave');if(!parsed||!activeFile||!parsed.rowCount)return;
  if(activeFile.size>6*1024*1024){setStatus('This CSV exceeds the 6 MB limit. Please choose a smaller file.',true);return;}
@@ -241,22 +244,23 @@ async function save(){
  const BATCH_SIZE=25;
  const flush=async()=>{if(!batch.length)return;const current=batch;batch=[];await DB.putMany('journal_trades',uid,current);saved+=current.length;};
  try{
-  const existing=await DB.list('journal_trades',uid),seen=new Set(existing.map(signature));
-  let header=true;
-  for await(const row of streamCSVRows(activeFile,parsed.delimiter)){
+  // Avoid pulling the entire journal into memory before a CSV import.
+  const seen=new Set();
+  let header=true,lastProgress=0;
+  for await(const row of streamCSVRows(activeFile,parsed.delimiter,(bytes,total)=>{if(bytes-lastProgress>=128*1024||bytes===total){lastProgress=bytes;const pct=Math.round(bytes/Math.max(1,total)*100);progress.value=pct;setStatus('Importing… '+formatBytes(bytes)+' / '+formatBytes(total)+' ('+pct+'%) · '+scanned.toLocaleString()+' rows scanned · '+saved.toLocaleString()+' saved');}})){
    if(cancelImport)break;
    if(header){header=false;continue;}
    if(!row.some(x=>String(x).trim()))continue;
    const t=mappedRow(row);scanned++;if(!t.symbol){failed++;continue;}
    const sig=signature(t);if(seen.has(sig)){duplicates++;continue;}seen.add(sig);
-   const id='csv_'+Date.now().toString(36)+'_'+scanned.toString(36)+'_'+Math.random().toString(36).slice(2,7);
+   const id=stableImportId(t);
    const record={...t,id,source:'csv_import',importedAt:new Date().toISOString(),status:'closed'};
    batch.push({id,data:record});
    if(batch.length>=BATCH_SIZE)await flush();
-   if(scanned%100===0){progress.value=Math.min(99,Math.round((scanned/Math.max(1,parsed.rowCount))*100));setStatus((cancelImport?'Stopping… ':'Importing… ')+scanned.toLocaleString()+'/'+parsed.rowCount.toLocaleString()+' rows scanned; '+saved.toLocaleString()+' safely saved.');await new Promise(resolve=>setTimeout(resolve,0));}
+   if(scanned%100===0){setStatus((cancelImport?'Stopping… ':'Importing… ')+formatBytes(activeFile.size)+' · '+scanned.toLocaleString()+'/'+parsed.rowCount.toLocaleString()+' rows scanned; '+saved.toLocaleString()+' safely saved.');await new Promise(resolve=>setTimeout(resolve,0));}
   }
   await flush();
-  if(typeof render==='function')render();
+  // Avoid the full app render here; it reloads the entire journal and may freeze after bulk import.
   if(cancelImport)setStatus('Import paused safely: '+saved.toLocaleString()+' trades saved, '+duplicates.toLocaleString()+' duplicates skipped. Select the same CSV again to resume; saved trades will be skipped.');
   else{setStatus('Import complete: '+saved.toLocaleString()+' trades added. '+duplicates.toLocaleString()+' duplicates skipped.'+(failed?' '+failed.toLocaleString()+' rows skipped (missing symbol).':''));$('fxwCsvFile').value='';$('fxwCsvTable').innerHTML='';$('fxwCsvMap').hidden=true;parsed=null;activeFile=null;previewRows=[];previewSample=[];}
  }catch(e){console.error(e);setStatus('Import stopped after '+saved.toLocaleString()+' trades safely saved: '+(e.message||'Could not save remaining rows.')+'. Your original CSV is still available; retrying will skip already-saved duplicates.',true);}
