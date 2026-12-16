@@ -162,7 +162,7 @@ for html in pathlib.Path("public").rglob("*.html"):
         ("auth.js", "session-safe-startup-20261216"),
         ("api.js", "journal-batch-200-20261216"),
         ("target-chart.js", "profile-target-position-fix-20261213"),
-        ("csv-import.js", "broker-csv-worker-20261216"),
+        ("csv-import.js", "broker-csv-autoform-20261216"),
         ("csv-worker.js", "csv-worker-20261216"),
         ("screenshot-import.js", "screenshot-ocr-stream-20261216"),
     ):
