@@ -27,3 +27,9 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: Deploy existing Worker
         run: bash deploy.sh
+      - name: Install Chromium for production browser test
+        run: |
+          npm install --no-save --no-audit --no-fund playwright
+          npx playwright install --with-deps chromium
+      - name: Verify production login screen in a real browser
+        run: node repair/tests/startup.e2e.cjs
