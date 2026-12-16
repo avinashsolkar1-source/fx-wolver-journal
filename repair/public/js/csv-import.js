@@ -101,8 +101,9 @@ function mount(){
  styles();
  const card=document.createElement('section');card.id='fxwCsvImport';
  card.innerHTML='<div class="fxw-ci-head"><div class="fxw-ci-icon">⇧</div><div><div class="fxw-ci-kicker">Trade data import</div><div class="fxw-ci-title">Import trades from CSV</div></div></div><p class="fxw-ci-sub">Upload an export from MetaTrader, TradingView, Binance or another broker. We will recognise trade direction, symbol, lot size, entry and exit prices, profit/loss, fees and dates where those columns exist. Review the preview, then import directly into your journal.</p><div class="fxw-ci-drop" id="fxwCsvDrop" role="button" tabindex="0" aria-label="Drop a broker CSV file here"><strong>⇩ Drop your broker CSV here</strong><small>Drag a .csv file from your PC, or choose a file below.<br>We will preview it automatically.</small></div><div class="fxw-ci-actions"><input id="fxwCsvFile" type="file" accept=".csv,text/csv,.txt,text/plain"><button id="fxwCsvPreview" type="button">Preview CSV</button><button id="fxwCsvSave" class="primary" type="button" disabled>Import trades</button></div><div id="fxwCsvMap" class="fxw-ci-map" hidden></div><div id="fxwCsvStatus" class="fxw-ci-status" role="status">CSV import is available inside New Trade.</div><div id="fxwCsvTable"></div>';
- const submit=form.querySelector('button[type="submit"],input[type="submit"]');
- if(submit)submit.insertAdjacentElement('beforebegin',card);else form.insertBefore(card,form.firstChild);
+ const footer=form.querySelector('.fxw-trade-action-footer');
+ if(footer)footer.insertAdjacentElement('beforebegin',card);
+ else{const submit=form.querySelector('button[type="submit"],input[type="submit"]');if(submit)submit.insertAdjacentElement('beforebegin',card);else form.insertBefore(card,form.firstChild);}
  $('fxwCsvPreview').addEventListener('click',preview);
  $('fxwCsvFile').addEventListener('change',()=>{if($('fxwCsvFile').files[0])preview();});
  const drop=$('fxwCsvDrop');
