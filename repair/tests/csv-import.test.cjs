@@ -86,6 +86,17 @@ async function parse(bytes, delimiter, encoding='utf-8') {
 
 
 
+  const mappingStart=source.indexOf('function detectMapping(sourceHeaders)');
+  const mappingEnd=source.indexOf('\nfunction normalizeFieldName',mappingStart);
+  assert(mappingStart>=0&&mappingEnd>mappingStart,'automatic broker column mapping must exist');
+  const mappingContext={aliases,norm};
+  vm.runInNewContext(source.slice(mappingStart,mappingEnd)+'\nthis.detectMapping=detectMapping;',mappingContext);
+  const autoMap=mappingContext.detectMapping(['Open Time','Symbol','Type','Open Price','Close Price','Volume','S/L','T/P','Profit']);
+  assert.deepEqual(JSON.parse(JSON.stringify(autoMap)),{date:'0',symbol:'1',side:'2',entry:'3',exit:'4',quantity:'5',stopLoss:'6',takeProfit:'7',pnl:'8'});
+  const dateStart=source.indexOf('function dateValue(v)');const dateEnd=source.indexOf('\nfunction findNewTradeForm',dateStart);const dateContext={Date};
+  vm.runInNewContext(source.slice(dateStart,dateEnd)+'\nthis.dateValue=dateValue;',dateContext);
+  assert.equal(dateContext.dateValue('16.12.2026'),'2026-12-16');assert.equal(dateContext.dateValue('2026/12/16'),'2026-12-16');assert.equal(dateContext.dateValue('not-a-date'),'');
+  assert(source.includes('const BATCH_SIZE=200'),'CSV batches must respect Supabase 200-row RPC limit');assert(source.includes('const writeWithRetry=async(items)=>'),'CSV writes must retry transient failures');assert(!source.includes('setTimeout(()=>window.location.reload()'),'CSV import must not force full-page reload');assert(source.includes('startApp({user:sessionCheck.data.user})'),'CSV import refreshes in place using active session');
   assert.equal(detectDelimiter('A;B;C\n1;2;3'), ';');
   assert.equal(detectDelimiter('A\tB\tC\n1\t2\t3'), '\t');
 

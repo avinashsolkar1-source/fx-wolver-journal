@@ -29,8 +29,46 @@ jobs:
           set -euo pipefail
           mkdir -p /tmp/fxw
           python3 -m zipfile -e FXWOLVER-Worker-GitHub-Ready.zip /tmp/fxw
+          echo "=== APP STARTUP INITIALIZATION ==="
+          sed -n '1,90p' /tmp/fxw/public/js/app.js
+          grep -n -i -C 8 -E "startApp|DB\.list|trades\s*=|notes\s*=|capsules\s*=|habits\s*=" /tmp/fxw/public/js/app.js | tail -260 || true
           echo "=== ARCHIVE FILE LIST ==="
           find /tmp/fxw -maxdepth 5 -type f -print | sort
+          echo "=== TRADE FORM AND RISK REWARD SOURCE SEARCH ==="
+          grep -R -n -i -C 5 -E "risk.?reward|riskReward|risk_reward|entry.?price|stop.?loss|lot.?size|take.?profit|target.?price|new.?trade|trade.?modal" /tmp/fxw/public/js /tmp/fxw/public/index.html 2>/dev/null | head -500 || true
+          echo "=== NOTES VIEW HTML ==="
+          sed -n '210,300p' /tmp/fxw/public/index.html
+          echo "=== NOTES DIALOG HTML ==="
+          sed -n '409,450p' /tmp/fxw/public/index.html
+          echo "=== APP TRADE SUBMIT AND NOTES CODE ==="
+          grep -n "getElementById('form').onsubmit\\|getElementById('noteForm').onsubmit\\|HABIT_LIST\\|function renderHabits\\|function renderNotes" /tmp/fxw/public/js/app.js
+          sed -n '510,610p' /tmp/fxw/public/js/app.js
+          sed -n '710,790p' /tmp/fxw/public/js/app.js
+          echo "=== INDEX SCRIPT TAGS ==="
+          tail -20 /tmp/fxw/public/index.html
+          echo "=== COMPLETE TRADE FORM ==="
+          sed -n '350,415p' /tmp/fxw/public/index.html
+          echo "=== APP FORM SAVE AND EDIT ==="
+          sed -n '445,510p' /tmp/fxw/public/js/app.js
+          grep -n -E "onsubmit|DB\\.put|trades\\.push|function render" /tmp/fxw/public/js/app.js | head -120
+          echo "=== NOTES AND DISCIPLINE HTML ==="
+          grep -n -E 'id="v-notes"|id="v-discipline"|id="v-ai"|noteDlg|discipline|habit' /tmp/fxw/public/index.html | head -180
+          echo "=== NOTES DISCIPLINE HANDLERS ==="
+          sed -n '600,710p' /tmp/fxw/public/js/app.js
+          echo "=== SCRIPT TAGS ==="
+          tail -50 /tmp/fxw/public/index.html
+          echo "=== CSV FILES IN ARCHIVE ==="
+          find /tmp/fxw -type f | grep -E 'csv|risk-tools|repair' | head -100 || true
+          echo "=== TRADE FORM HTML ==="
+          sed -n '80,230p' /tmp/fxw/public/index.html
+          echo "=== APP TRADE FORM JS ==="
+          sed -n '430,540p' /tmp/fxw/public/js/app.js
+          echo "=== APP TRADE SAVE / RENDER JS ==="
+          grep -n -E "form\.onsubmit|addEventListener\(.submit|function save|function renderTrades|function render\(" /tmp/fxw/public/js/app.js | head -60
+          echo "=== APP FORM MARKUP / SCRIPT ENTRY ==="
+          grep -n -i -C 5 -E "id=.dlg|id=.fEntry|id=.fStop|id=.fTarget|id=.fQty|id=.fLots|Entry Price|Stop Loss|Lot Size|Risk Reward" /tmp/fxw/public/index.html | head -260 || true
+          echo "=== APP JAVASCRIPT FORM FUNCTIONS ==="
+          grep -n -E "function (open|save|edit|render).*Trade|fEntry|fStop|fTarget|fQty|fLots|risk.?reward" /tmp/fxw/public/js/app.js | head -240 || true
           echo "=== TARGET FIELD SOURCE SEARCH ==="
           grep -R -n -i -C 4 -E "Target amount|Target title|targetTitle|targetAmount|target_name|target_amount|pTarget" /tmp/fxw/public /tmp/fxw/repair 2>/dev/null | head -240 || true
           echo "=== PROFILE TARGET FIELDS ==="
@@ -47,5 +85,52 @@ jobs:
           cat /tmp/fxw/wrangler.toml
           echo "=== WORKER SCRIPT CANDIDATES ==="
           find /tmp/fxw -maxdepth 3 -type f \( -name '*worker*' -o -name 'index.js' -o -name 'index.ts' \) -print
+
+          echo "=== STARTUP SCREEN MARKUP AND WRAPPERS ==="
+          grep -n -i -C 10 -E 'id="(setupScreen|authScreen|blockedScreen|appRoot)"|id="(loginForm|signupForm|authMsg)"|Security Connection|Securing Connection|Connecting securely' /tmp/fxw/public/index.html | head -400 || true
+          echo "=== INTRO / SPLASH SCRIPT ==="
+          sed -n '1,320p' /tmp/fxw/public/js/intro.js 2>/dev/null || true
+          echo "=== AUTH / CONFIG / API SCRIPT TAG ORDER ==="
+          grep -n -E '<script[^>]+(intro|supabase|config|api|auth|startup-rescue)' /tmp/fxw/public/index.html || true
+          echo "=== ARCHIVE SECURITY HEADERS ==="
+          cat /tmp/fxw/public/_headers 2>/dev/null || true
+          echo "=== AUTH ELEMENTS REQUIRED BY AUTH BUNDLE ==="
+          for id in authScreen setupScreen blockedScreen appRoot loginForm signupForm lEmail lPass sName sEmail sPass sPass2 authMsg authTabs; do
+            if grep -q "id=\"$id\"" /tmp/fxw/public/index.html; then echo "FOUND $id"; else echo "MISSING $id"; fi
+          done
+
+          echo "=== HTML HEAD AND EXTERNAL RESOURCE REFERENCES ==="
+          sed -n '1,18p' /tmp/fxw/public/index.html
+          grep -R -n -E 'https?://|@import' /tmp/fxw/public --include='*.html' --include='*.css' | head -180 || true
+
+          echo "=== ALL APP AND INTRO LOOP / TIMER / NETWORK EXECUTION SITES ==="
+          grep -n -i -E 'while\\s*\\(|for\\s*\\(|do\\s*\\{|setInterval|setTimeout|requestAnimationFrame|fetch\\(|createClient|startApp|render\\(' /tmp/fxw/public/js/app.js /tmp/fxw/public/js/intro.js | head -320 || true
+          echo "=== APP FINAL 180 LINES ==="
+          tail -180 /tmp/fxw/public/js/app.js
+          echo "=== INTRO FINAL 120 LINES ==="
+          tail -120 /tmp/fxw/public/js/intro.js
+          echo "=== STARTUP FUNCTION COMPLETE ==="
+          grep -n -E "async function startApp|function startApp|startApp\\s*=" /tmp/fxw/public/js/app.js
+          grep -n -E "async function startApp|function startApp|startApp\\s*=" /tmp/fxw/public/js/app.js | cut -d: -f1 | while read line; do start=$((line-8)); end=$((line+180)); sed -n "${start},${end}p" /tmp/fxw/public/js/app.js; done
+          echo "=== ALL ARRAY PUSH CALLS WITH CONTEXT ==="
+          grep -n -B 5 -A 5 -E "\\.push\\(" /tmp/fxw/public/js/*.js /tmp/fxw/public/index.html | head -1200 || true
+          echo "=== ALL PUSH CALLS ==="
+          grep -n -E "\\.push\\(" /tmp/fxw/public/js/*.js | head -300 || true
+          echo "=== STARTAPP REFERENCES FIXED STRING ==="
+          grep -R -n -F "startApp" /tmp/fxw/public /tmp/fxw/worker.js || true
+          echo "=== PUSH REFERENCES FIXED STRING ==="
+          grep -R -n -F ".push(" /tmp/fxw/public/js /tmp/fxw/public/index.html | head -400 || true
+          echo "=== END APP SOURCE ==="
+          tail -260 /tmp/fxw/public/js/app.js
+          echo "=== INLINE SCRIPT PUSH REFERENCES ==="
+          grep -n -F ".push(" /tmp/fxw/public/index.html | head -200 || true
+          echo "=== ANALYTICS GROUPING SOURCE ==="
+          sed -n '245,365p' /tmp/fxw/public/js/app.js
+          echo "=== STARTUP INITIALIZER DECLARATIONS ==="
+          grep -n -E "startApp|async.*init|async.*load|DB\\.list|renderAnalytics|renderCalendar" /tmp/fxw/public/js/app.js
+          echo "=== APP TOP-LEVEL EXECUTION AND LOOP SEARCH ==="
+          grep -n -E '^(while|for\s*\(|setInterval|setTimeout|render\(|startApp\(|Promise\.)|while\s*\(true\)' /tmp/fxw/public/js/app.js /tmp/fxw/public/js/intro.js || true
+          echo "=== SUPABASE CONFIG AND API INITIALIZATION ==="
+          grep -n -E 'SUPABASE_URL|SUPABASE_ANON_KEY|createClient|throw new Error|supabase-js' /tmp/fxw/public/js/config.js /tmp/fxw/public/js/api.js /tmp/fxw/public/index.html 2>/dev/null | head -120 || true
           echo "=== DEPLOY SCRIPT ==="
           sed -n '1,240p' deploy.sh

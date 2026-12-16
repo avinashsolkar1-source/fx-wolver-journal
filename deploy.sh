@@ -145,7 +145,7 @@ while IFS= read -r -d '' html; do
 import pathlib, re, sys
 path = pathlib.Path(sys.argv[1])
 text = path.read_text()
-tag = '<script src="/js/csv-import.js?v=broker-csv-dragdrop-20261216"></script>'
+tag = '<script src="/js/csv-import.js?v=broker-csv-session-batchfix-20261216"></script>'
 updated, count = re.subn(
     r'(<script src="/js/api\.js(?:\?[^"]*)?"></script>)',
     r'\1\n' + tag,
@@ -169,7 +169,7 @@ for html in pathlib.Path("public").rglob("*.html"):
     for filename, version in (
         ("app.js", "weekly-report-en-20261213"),
         ("target-chart.js", "profile-target-position-fix-20261213"),
-        ("csv-import.js", "broker-csv-dragdrop-20261216"),
+        ("csv-import.js", "broker-csv-session-batchfix-20261216"),
     ):
         pattern = rf'src="/js/{re.escape(filename)}(?:\?[^"]*)?"'
         text, count = re.subn(

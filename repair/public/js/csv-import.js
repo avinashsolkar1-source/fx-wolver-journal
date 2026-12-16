@@ -4,20 +4,30 @@
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const aliases={
- date:['date','time','datetime','open time','close time','timestamp','created at','execution time','deal time','trade time','open date','close date'],
- symbol:['symbol','instrument','market','pair','ticker','asset','contract'],
- side:['side','type','direction','action','trade type','buy/sell','order type','deal type'],
- entry:['entry','entry price','open price','price open','average entry price','avg entry price','open','price in','buy price'],
- exit:['exit','exit price','close price','price close','average exit price','avg exit price','close','price out','sell price'],
- quantity:['quantity','qty','volume','lots','lot size','size','amount','filled','filled amount','executed volume'],
- pnl:['pnl','p&l','profit','net profit','realized pnl','realized p&l','closed pnl','profit/loss','net pnl','result','gross profit','realized profit'],
- commission:['commission','fee','fees','trading fee'],
- swap:['swap','funding','funding fee'],
- stopLoss:['s/l','sl','stop loss','stoploss','stop price','stop level'],
- takeProfit:['t/p','tp','take profit','takeprofit','target price','target level'],
- notes:['comment','notes','memo','description','strategy']
+ date:['date','time','datetime','open time','close time','timestamp','created at','execution time','deal time','trade time','open date','close date','trade date','deal date','transaction time','order time'],
+ symbol:['symbol','instrument','market','pair','ticker','asset','contract','product','trading symbol'],
+ side:['side','type','direction','action','trade type','buy/sell','order type','deal type','transaction type','cmd','command','position type'],
+ entry:['entry','entry price','open price','price open','average entry price','avg entry price','open','price in','buy price','entry rate','open rate','average price','avg price'],
+ exit:['exit','exit price','close price','price close','average exit price','avg exit price','close','price out','sell price','exit rate','close rate'],
+ quantity:['quantity','qty','volume','lots','lot size','size','amount','filled','filled amount','executed volume','units','contracts','contract size'],
+ pnl:['pnl','p&l','p/l','profit','net profit','realized pnl','realized p&l','closed pnl','profit/loss','net pnl','result','gross profit','realized profit','closed profit'],
+ commission:['commission','fee','fees','trading fee','commission fee'],
+ swap:['swap','funding','funding fee','rollover'],
+ stopLoss:['s/l','sl','stop loss','stoploss','stop price','stop level','stoploss price'],
+ takeProfit:['t/p','tp','take profit','takeprofit','target price','target level','takeprofit price'],
+ notes:['comment','notes','memo','description','strategy','remarks']
 };
-function norm(s){return String(s||'').replace(/^\uFEFF/,'').trim().toLowerCase().replace(/[_-]+/g,' ').replace(/\s+/g,' ');}
+function norm(s){return String(s||'').replace(/^\uFEFF/,'').trim().toLowerCase().replace(/[_-]+/g,' ').replace(/[()[\]]/g,' ').replace(/\s+/g,' ');}
+function detectMapping(sourceHeaders){
+ const out={},normalized=sourceHeaders.map(norm);
+ for(const key of Object.keys(aliases)){let ix=normalized.findIndex(h=>aliases[key].some(alias=>norm(alias)===h));
+  if(ix<0){const tests={date:/^(open|close|trade|deal|execution|transaction|order) (date|time|datetime)$/,symbol:/^(symbol|instrument|market|pair|ticker|asset|contract|product)( name)?$/,side:/^(side|direction|action|trade type|order type|deal type|transaction type|cmd|command|type)$/,entry:/^(entry|open|average|avg) (price|rate)$/,exit:/^(exit|close) (price|rate)$/,quantity:/^(quantity|qty|volume|lots?|lot size|size|amount|units|contracts?)$/,pnl:/^(pnl|profit|net profit|realized profit|closed profit|result|profit loss)$/,stopLoss:/^(stop loss|stop price|stop level)$/,takeProfit:/^(take profit|target price|target level)$/};if(tests[key])ix=normalized.findIndex(h=>tests[key].test(h));}
+  if(ix>=0)out[key]=String(ix);
+ }
+ const priceCols=normalized.map((h,i)=>h==='price'?i:-1).filter(i=>i>=0);if(priceCols.length>=2){if(out.entry==null)out.entry=String(priceCols[0]);if(out.exit==null)out.exit=String(priceCols[1]);}
+ const timeCols=normalized.map((h,i)=>h==='time'?i:-1).filter(i=>i>=0);if(timeCols.length>=2&&out.date==null)out.date=String(timeCols[0]);return out;
+}
+function normalizeFieldName(s){return String(s||'').replace(/([a-z0-9])([A-Z])/g,'$1 $2').toLowerCase().replace(/[_-]+/g,' ').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();}
 async function parseCSV(text,delimiter){
  const rows=[];let row=[],cell='',quoted=false;
  for(let i=0;i<text.length;i++){const ch=text[i];
@@ -32,7 +42,7 @@ async function parseCSV(text,delimiter){
  return rows;
 }
 function num(v){if(v==null)return null;let s=String(v).trim().replace(/[,$€£₹\s]/g,'');if(!s||s==='-'||s==='—')return null;const par=/^\(.*\)$/.test(s);s=s.replace(/[()]/g,'');const n=Number(s);return Number.isFinite(n)?(par?-n:n):null;}
-function dateValue(v){if(!v)return '';const s=String(v).trim();if(/^\d{4}[-/]\d{1,2}[-/]\d{1,2}/.test(s)){const iso=s.replace(/\//g,'-').slice(0,10);const d=new Date(iso+'T00:00:00');return Number.isNaN(d.getTime())?'':d.toISOString().slice(0,10);}const d=new Date(s);return Number.isNaN(d.getTime())?'':d.toISOString().slice(0,10);}
+function dateValue(v){if(v==null||String(v).trim()==='')return '';const s=String(v).trim();const valid=(y,m,d)=>{const x=new Date(Date.UTC(y,m-1,d));return x.getUTCFullYear()===y&&x.getUTCMonth()===m-1&&x.getUTCDate()===d?x.toISOString().slice(0,10):'';};let m=s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/);if(m)return valid(+m[1],+m[2],+m[3]);m=s.match(/^(\d{1,2})[/. -](\d{1,2})[/. -](\d{4})/);if(m){const a=+m[1],b=+m[2],y=+m[3];return a>12?valid(y,b,a):b>12?valid(y,a,b):valid(y,b,a);}if(/^\d+(\.\d+)?$/.test(s)){const n=Number(s);if(n>20000&&n<100000){const d=new Date(Date.UTC(1899,11,30)+n*86400000);return d.toISOString().slice(0,10);}if(n>=1e9){const d=new Date(n>1e12?n:n*1000);if(!Number.isNaN(d.getTime()))return d.toISOString().slice(0,10);}}const d=new Date(s);return Number.isNaN(d.getTime())?'':d.toISOString().slice(0,10);}
 function findNewTradeForm(){
  const visible=el=>!!(el&&el.getBoundingClientRect().width&&el.getBoundingClientRect().height);
  const dialogs=[...document.querySelectorAll('dialog,[role="dialog"],.modal,.modal-content,.dialog')].filter(visible);
@@ -193,14 +203,7 @@ async function preview(){
   const delimiter=detectDelimiter(head);let count=0,headerSeen=false,lastProgress=0;
   await scanCSV(file,delimiter,row=>{
    if(token!==previewToken)return;
-   if(!headerSeen){headers=row.map((h,i)=>String(h||('Column '+(i+1))).trim());headerSeen=true;
-    mapped={};for(const key of Object.keys(aliases)){const ix=headers.findIndex(h=>aliases[key].includes(norm(h)));if(ix>=0)mapped[key]=String(ix);}
-    const priceCols=headers.map((h,i)=>norm(h)==='price'?i:-1).filter(i=>i>=0);
-    if(priceCols.length>=2){if(mapped.entry==null)mapped.entry=String(priceCols[0]);if(mapped.exit==null)mapped.exit=String(priceCols[1]);}
-    const timeCols=headers.map((h,i)=>norm(h)==='time'?i:-1).filter(i=>i>=0);
-    if(timeCols.length>=2&&mapped.date==null)mapped.date=String(timeCols[0]);
-    return;
-   }
+   if(!headerSeen){headers=row.map((h,i)=>String(h||('Column '+(i+1))).trim());headerSeen=true;mapped=detectMapping(headers);return;}
    count++;if(previewSample.length<8)previewSample.push(row);
    if(count%5000===0)setStatus('Scanning CSV… '+count.toLocaleString()+' rows checked.');
   },(bytes,total)=>{if(bytes-lastProgress>=128*1024||bytes===total){lastProgress=bytes;const pct=Math.round(bytes/Math.max(1,total)*100);setStatus('Reading CSV… '+formatBytes(bytes)+' / '+formatBytes(total)+' ('+pct+'%) · '+count.toLocaleString()+' rows found');}},encoding);
@@ -230,18 +233,8 @@ function mappedRow(row){
 function setFormField(field,value){
  if(value==null||value==='')return false;
  const form=findNewTradeForm();if(!form)return false;
- const candidates={
-  symbol:['symbol','instrument','market','pair','ticker','asset'],
-  side:['side','direction','buy sell','trade type','type'],
-  entry:['entry','entry price','open price','price open'],
-  exit:['exit','exit price','close price','price close'],
-  quantity:['lot size','lots','lot','volume','quantity','qty','size'],
-  stopLoss:['stop loss','stoploss','s l','sl','stop price'],
-  takeProfit:['take profit','takeprofit','t p','tp','target price'],
-  pnl:['profit','profit loss','pnl','p l','net profit','result'],
-  date:['date','time','datetime','open time','trade date','entry date']
- }[field]||[];
- const normField=s=>String(s||'').toLowerCase().replace(/[_-]+/g,' ').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
+ const candidates={symbol:['symbol','instrument','market','pair','ticker','asset','contract'],side:['side','direction','buy sell','trade type','type'],entry:['entry','entry price','open price','price open'],exit:['exit','exit price','close price','price close'],quantity:['lot size','lots','lot','volume','quantity','qty','size'],stopLoss:['stop loss','stoploss','s l','sl','stop price'],takeProfit:['take profit','takeprofit','t p','tp','target price'],pnl:['profit','profit loss','pnl','p l','net profit','result'],date:['date','time','datetime','open time','trade date','entry date'],notes:['notes','comment','memo','description','strategy'],commission:['commission','fee','fees'],swap:['swap','funding','rollover']}[field]||[];
+ const normField=normalizeFieldName;
  const nodes=[...form.querySelectorAll('input:not([type=file]):not([type=hidden]),select,textarea')];
  const target=nodes.find(el=>{
   const id=normField(el.id),name=normField(el.name),ph=normField(el.placeholder),aria=normField(el.getAttribute('aria-label'));
@@ -253,15 +246,16 @@ function setFormField(field,value){
  if(String(target.value||'').trim()&&!target.dataset.fxwCsvAutofilled)return false;
  let next=String(value);
  if(field==='side'){const s=next.toLowerCase();next=/sell|short/.test(s)?'Sell':/buy|long/.test(s)?'Buy':next;}
- if(field==='symbol'&&target.tagName==='SELECT'&&![...target.options].some(o=>o.value.toLowerCase()===next.toLowerCase()))target.add(new Option(next,next));
+ if(target.tagName==='SELECT'){const option=[...target.options].find(o=>String(o.value).toLowerCase()===next.toLowerCase()||String(o.textContent).trim().toLowerCase()===next.toLowerCase());if(option)next=option.value;else if(field==='symbol'||field==='side')target.add(new Option(next,next));}
  if(target.type==='date'&&field==='date')next=next.slice(0,10);
+ if(target.type==='datetime-local'&&field==='date')next=next.slice(0,10)+'T00:00';
  target.value=next;target.dataset.fxwCsvAutofilled='1';
  target.dispatchEvent(new Event('input',{bubbles:true}));
  target.dispatchEvent(new Event('change',{bubbles:true}));
  return true;
 }
 function fillNewTradeForm(trade){
- const values={date:trade.date,symbol:trade.symbol,side:trade.side,entry:trade.entry,exit:trade.exit,quantity:trade.quantity,stopLoss:trade.stopLoss,takeProfit:trade.takeProfit,pnl:trade.pnl};
+ const values={date:trade.date,symbol:trade.symbol,side:trade.side,entry:trade.entry,exit:trade.exit,quantity:trade.quantity,stopLoss:trade.stopLoss,takeProfit:trade.takeProfit,pnl:trade.pnl,commission:trade.commission,swap:trade.swap,notes:trade.notes};
  let count=0;for(const [key,value] of Object.entries(values))if(setFormField(key,value))count++;
  return count;
 }
@@ -284,7 +278,8 @@ async function save(){
  button.disabled=true;$('fxwCsvPreview').disabled=true;$('fxwCsvCancel').hidden=false;$('fxwCsvCancel').disabled=false;cancelImport=false;const progress=$('fxwCsvProgress');progress.hidden=false;progress.value=0;setStatus('Preparing secure batch import…');
  let saved=0,duplicates=0,failed=0,scanned=0,batch=[],batchIds=new Set();
  const BATCH_SIZE=200;
- const flush=async()=>{if(!batch.length)return;const current=batch;batch=[];batchIds.clear();await DB.putMany('journal_trades',uid,current);saved+=current.length;};
+ const writeWithRetry=async(items)=>{let lastError;for(let attempt=0;attempt<3;attempt++){try{await DB.putMany('journal_trades',uid,items);return;}catch(error){lastError=error;if(attempt<2)await new Promise(resolve=>setTimeout(resolve,350*(attempt+1)));}}throw lastError;};
+ const flush=async()=>{if(!batch.length)return;const current=batch;batch=[];batchIds.clear();await writeWithRetry(current);saved+=current.length;};
  try{
   // Avoid pulling the entire journal into memory before a CSV import.
   let header=true,lastProgress=0;
@@ -302,7 +297,7 @@ async function save(){
   await flush();
   // Avoid the full app render here; it reloads the entire journal and may freeze after bulk import.
   if(cancelImport)setStatus('Import paused safely: '+saved.toLocaleString()+' trades saved, '+duplicates.toLocaleString()+' duplicates skipped. Select the same CSV again to resume; saved trades will be skipped.');
-  else{setStatus('Import complete: '+saved.toLocaleString()+' trades saved to your journal. '+duplicates.toLocaleString()+' duplicates skipped.'+(failed?' '+failed.toLocaleString()+' rows skipped (missing symbol).':'')+' Refreshing your journal…');$('fxwCsvFile').value='';$('fxwCsvTable').innerHTML='';$('fxwCsvMap').hidden=true;parsed=null;activeFile=null;previewRows=[];previewSample=[];setTimeout(()=>window.location.reload(),900);}
+  else{const summary='Import complete: '+saved.toLocaleString()+' trades saved to your journal. '+duplicates.toLocaleString()+' duplicates skipped.'+(failed?' '+failed.toLocaleString()+' rows skipped (missing symbol).':'');try{const sessionCheck=await supabaseClient.auth.getUser();if(sessionCheck.error)throw sessionCheck.error;if(!sessionCheck.data?.user)throw new Error('Your sign-in session is no longer active. The imported trades are saved; sign in again to view them.');localStorage.setItem('fxw_active_uid',sessionCheck.data.user.id);if(typeof startApp==='function'){const refreshed=await startApp({user:sessionCheck.data.user});if(refreshed!=='ok')throw new Error('The journal did not finish refreshing. Your imported trades are saved; refresh the page while signed in.');setStatus(summary+' Journal refreshed without signing you out.');}else setStatus(summary+' Your sign-in is kept. Refresh the page to view the imported trades.');}catch(refreshError){console.error('CSV import completed; journal refresh needs attention:',refreshError);setStatus(summary+' Your trades are saved. The session was not signed out; refresh the page to reload the journal.',true);}$('fxwCsvFile').value='';$('fxwCsvTable').innerHTML='';$('fxwCsvMap').hidden=true;parsed=null;activeFile=null;previewRows=[];previewSample=[];}
  }catch(e){console.error(e);setStatus('Import stopped after '+saved.toLocaleString()+' trades safely saved: '+(e.message||'Could not save remaining rows.')+'. Your original CSV is still available; retrying will skip already-saved duplicates.',true);}
  finally{button.disabled=!parsed;$('fxwCsvPreview').disabled=false;$('fxwCsvCancel').hidden=true;$('fxwCsvCancel').disabled=false;if(!cancelImport&&parsed)$('fxwCsvProgress').hidden=true;}
 }
