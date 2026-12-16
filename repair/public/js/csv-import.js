@@ -29,7 +29,6 @@ async function parseCSV(text,delimiter){
  row.push(cell);if(row.some(v=>String(v).trim()))rows.push(row);
  return rows;
 }
-function detectDelimiter(text){const counts={',':0,';':0,'\t':0};let quoted=false;for(let i=0;i<text.length;i++){const ch=text[i];if(ch==='"'){if(quoted&&text[i+1]==='"'){i++;continue;}quoted=!quoted;continue;}if(!quoted&&(ch==='\r'||ch==='\n'))break;if(!quoted&&Object.prototype.hasOwnProperty.call(counts,ch))counts[ch]++;}return Object.entries(counts).sort((a,b)=>b[1]-a[1])[0][0];}
 function num(v){if(v==null)return null;let s=String(v).trim().replace(/[,$€£₹\s]/g,'');if(!s||s==='-'||s==='—')return null;const par=/^\(.*\)$/.test(s);s=s.replace(/[()]/g,'');const n=Number(s);return Number.isFinite(n)?(par?-n:n):null;}
 function dateValue(v){if(!v)return '';const s=String(v).trim();if(/^\d{4}[-/]\d{1,2}[-/]\d{1,2}/.test(s))return s.replace(' ','T');const d=new Date(s);return Number.isNaN(d.getTime())?s:d.toISOString();}
 function findNewTradeForm(){
