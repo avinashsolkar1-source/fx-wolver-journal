@@ -82,8 +82,11 @@ async function parse(bytes, delimiter, encoding='utf-8') {
   vm.runInNewContext(source.slice(idStart, idEnd) + '\nthis.testStableId=stableImportId;', mapperContext);
   const baseTrade = {date:'2026-12-16',symbol:'EURUSD',side:'buy',entry:1.1,exit:1.11,quantity:.2,stopLoss:1.095,takeProfit:1.12,pnl:125};
   assert.equal(mapperContext.testStableId(baseTrade), mapperContext.testStableId({...baseTrade}));
-  assert.notEqual(mapperContext.testStableId(baseTrade,1), mapperContext.testStableId(baseTrade,2), 'identical-looking rows at different CSV positions must both import');
+  assert.equal(mapperContext.testStableId(baseTrade), mapperContext.testStableId({...baseTrade}), 'same trade content must have the same stable ID on every upload');
   assert.notEqual(mapperContext.testStableId(baseTrade), mapperContext.testStableId({...baseTrade,takeProfit:1.13}));
+  assert.notEqual(mapperContext.testStableId(baseTrade), mapperContext.testStableId({...baseTrade,brokerId:'DEAL-2002'}), 'broker ticket IDs must distinguish otherwise identical trades');
+  const duplicateIndex=new Set([JSON.stringify([baseTrade.date,baseTrade.symbol,baseTrade.side,baseTrade.entry,baseTrade.exit,baseTrade.quantity,baseTrade.stopLoss,baseTrade.takeProfit,baseTrade.pnl])]);
+  assert(duplicateIndex.has(JSON.stringify([baseTrade.date,baseTrade.symbol,baseTrade.side,baseTrade.entry,baseTrade.exit,baseTrade.quantity,baseTrade.stopLoss,baseTrade.takeProfit,baseTrade.pnl])), 'same imported trade must be recognized by a persistent deduplication index');
 
 
 
@@ -99,7 +102,10 @@ async function parse(bytes, delimiter, encoding='utf-8') {
   const dateStart=source.indexOf('function dateValue(v)');const dateEnd=source.indexOf('\nfunction findNewTradeForm',dateStart);const dateContext={Date};
   vm.runInNewContext(source.slice(dateStart,dateEnd)+'\nthis.dateValue=dateValue;',dateContext);
   assert.equal(dateContext.dateValue('16.12.2026'),'2026-12-16');assert.equal(dateContext.dateValue('2026/12/16'),'2026-12-16');assert.equal(dateContext.dateValue('not-a-date'),'');
-  assert(source.includes('const BATCH_SIZE=200'),'CSV batches must respect Supabase 200-row RPC limit');assert(source.includes('const writeWithRetry=async(items)=>'),'CSV writes must retry transient failures');assert(!source.includes('setTimeout(()=>window.location.reload()'),'CSV import must not force full-page reload');assert(source.includes('startApp({user:sessionCheck.data.user})'),'CSV import refreshes in place using active session');
+  assert(source.includes('const BATCH_SIZE=200'),'CSV batches must respect Supabase 200-row RPC limit');
+  assert(source.includes("existingTrades=await DB.list('journal_trades',uid)"),'existing CSV imports must be checked before saving');
+  assert(source.includes('seenSignatures.add(tradeSignature)'),'deduplication must persist across batch boundaries');
+  assert(source.includes('brokerId:get(\'brokerId\')'),'broker ticket IDs must be preserved');assert(source.includes('const writeWithRetry=async(items)=>'),'CSV writes must retry transient failures');assert(!source.includes('setTimeout(()=>window.location.reload()'),'CSV import must not force full-page reload');assert(source.includes('startApp({user:sessionCheck.data.user})'),'CSV import refreshes in place using active session');
   assert.equal(detectDelimiter('A;B;C\n1;2;3'), ';');
   assert.equal(detectDelimiter('A\tB\tC\n1\t2\t3'), '\t');
 

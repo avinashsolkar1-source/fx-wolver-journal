@@ -5,6 +5,7 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const aliases={
  date:['date','time','datetime','open time','close time','timestamp','created at','execution time','deal time','trade time','open date','close date','trade date','deal date','transaction time','order time'],
+ brokerId:['ticket','deal id','deal ticket','order id','order ticket','position id','trade id','transaction id','execution id','external id'],
  symbol:['symbol','instrument','market','pair','ticker','asset','contract','product','trading symbol'],
  side:['side','type','direction','action','trade type','buy/sell','order type','deal type','transaction type','cmd','command','position type'],
  entry:['entry','entry price','open price','price open','average entry price','avg entry price','open','price in','buy price','entry rate','open rate','average price','avg price'],
@@ -217,7 +218,7 @@ async function preview(){
 }
 function renderMapping(){
  const box=$('fxwCsvMap');box.hidden=false;
- const fields=[['date','Date / time'],['symbol','Symbol'],['side','Buy / sell'],['entry','Entry price'],['exit','Exit price'],['quantity','Volume / quantity'],['stopLoss','Stop Loss'],['takeProfit','Take Profit'],['pnl','Profit / loss'],['commission','Commission / fee'],['swap','Swap / funding'],['notes','Comment']];
+ const fields=[['date','Date / time'],['brokerId','Broker ticket / ID'],['symbol','Symbol'],['side','Buy / sell'],['entry','Entry price'],['exit','Exit price'],['quantity','Volume / quantity'],['stopLoss','Stop Loss'],['takeProfit','Take Profit'],['pnl','Profit / loss'],['commission','Commission / fee'],['swap','Swap / funding'],['notes','Comment'],['brokerId','Broker ticket / ID']];
  box.innerHTML=fields.map(([k,label])=>'<label>'+label+'<select data-fxw-map="'+k+'"><option value="">Not mapped</option>'+headers.map((h,i)=>'<option value="'+i+'" '+(mapped[k]===String(i)?'selected':'')+'>'+esc(h)+'</option>').join('')+'</select></label>').join('');
  box.querySelectorAll('select').forEach(el=>el.addEventListener('change',()=>{mapped[el.dataset.fxwMap]=el.value;renderPreview();}));
 }
@@ -228,7 +229,7 @@ function mappedRow(row){
  const quantity=num(get('quantity')),entry=num(get('entry')),exit=num(get('exit')),pnl=num(get('pnl')),stopLoss=num(get('stopLoss')),takeProfit=num(get('takeProfit'));
  const validRR=entry!==null&&stopLoss!==null&&takeProfit!==null&&entry>0&&(side==='sell'?(stopLoss>entry&&takeProfit<entry):(stopLoss<entry&&takeProfit>entry));
  const rr=validRR?'1:'+(Math.abs(takeProfit-entry)/Math.abs(entry-stopLoss)).toFixed(2):'';
- return {date:dateValue(get('date')),symbol:get('symbol'),side,type:side,direction:side==='sell'?'Sell':'Buy',entry,entryPrice:entry,exit,exitPrice:exit,quantity,lotSize:quantity,lots:quantity,volume:quantity,size:quantity,pnl,profit:pnl,netPnl:pnl,stopLoss,takeProfit,sl:stopLoss,tp:takeProfit,rr,emotion:'Disciplined',rating:3,session:'',favorite:false,loggedAt:Date.now(),commission:num(get('commission')),swap:num(get('swap')),notes:get('notes')};
+ return {date:dateValue(get('date')),symbol:get('symbol'),side,type:side,direction:side==='sell'?'Sell':'Buy',entry,entryPrice:entry,exit,exitPrice:exit,quantity,lotSize:quantity,lots:quantity,volume:quantity,size:quantity,pnl,profit:pnl,netPnl:pnl,stopLoss,takeProfit,sl:stopLoss,tp:takeProfit,rr,emotion:'Disciplined',rating:3,session:'',favorite:false,loggedAt:Date.now(),commission:num(get('commission')),swap:num(get('swap')),notes:get('notes'),brokerId:get('brokerId')};
 }
 function setFormField(field,value){
  if(value==null||value==='')return false;
@@ -267,8 +268,13 @@ function renderPreview(){
  $('fxwCsvTable').innerHTML='<div class="fxw-ci-status">Preview: '+(parsed?.rowCount||0).toLocaleString()+' rows (showing '+show.length+')</div><div style="overflow:auto"><table><thead><tr><th>Date</th><th>Symbol</th><th>Side</th><th>Qty</th><th>Entry</th><th>Exit</th><th>P&amp;L</th></tr></thead><tbody>'+show.map(x=>'<tr><td>'+esc(x.date||'—')+'</td><td>'+esc(x.symbol)+'</td><td>'+esc(x.side||'—')+'</td><td>'+esc(x.quantity??'—')+'</td><td>'+esc(x.entry??'—')+'</td><td>'+esc(x.exit??'—')+'</td><td>'+esc(x.pnl??'—')+'</td></tr>').join('')+'</tbody></table></div>';
  if(previewRows.length){const filled=fillNewTradeForm(previewRows[0]);const note=$('fxwCsvStatus');if(note)note.textContent='Preview ready: '+(parsed?.rowCount||0).toLocaleString()+' trades detected. '+(filled?'First trade details (including entry price and lot size) have been filled into the form. ':'')+'Import will save all CSV rows to your cloud journal automatically.';}
 }
-function signature(t){return [t.date,t.symbol,t.side,t.entry,t.exit,t.quantity,t.stopLoss,t.takeProfit,t.pnl].join('|').toLowerCase();}
-function stableImportId(t,rowNumber){const value=signature(t)+'|row:'+String(rowNumber??'');let hash=2166136261;for(let i=0;i<value.length;i++){hash^=value.charCodeAt(i);hash=Math.imul(hash,16777619);}return 'csv_'+(hash>>>0).toString(36);}
+function signature(t){
+ const value=t||{},clean=v=>{if(v==null)return '';const s=String(v).trim().toLowerCase();if(!s)return '';const n=Number(s);return Number.isFinite(n)&&/^[-+]?\d+(\.\d+)?$/.test(s)?String(n):s;};
+ const side=value.side||value.direction||value.type||'';
+ const fields=[value.brokerId||value.ticket||value.dealId||value.orderId||'',value.date||'',value.symbol||'',side,value.entry??value.entryPrice,value.exit??value.exitPrice,value.quantity??value.size??value.lotSize,value.stopLoss??value.sl,value.takeProfit??value.tp,value.pnl??value.profit??value.netPnl,value.commission,value.swap,value.notes];
+ return JSON.stringify(fields.map(clean));
+}
+function stableImportId(t){const value=signature(t);let h1=2166136261,h2=0x9e3779b9;for(let i=0;i<value.length;i++){const c=value.charCodeAt(i);h1=Math.imul(h1^c,16777619);h2=Math.imul(h2^c,2246822519);}return 'csv_'+(h1>>>0).toString(16).padStart(8,'0')+(h2>>>0).toString(16).padStart(8,'0');}
 function formatBytes(bytes){return Math.round(bytes/1024).toLocaleString()+' KB';}
 async function save(){
  const button=$('fxwCsvSave');if(!parsed||!activeFile||!parsed.rowCount)return;
@@ -276,18 +282,23 @@ async function save(){
  if(typeof DB==='undefined'||typeof DB.putMany!=='function'){setStatus('Batch journal storage is not ready. Please reload and try again.',true);return;}
  const uid=typeof activeUid==='function'?activeUid():(localStorage.getItem('fxw_active_uid')||'guest');
  button.disabled=true;$('fxwCsvPreview').disabled=true;$('fxwCsvCancel').hidden=false;$('fxwCsvCancel').disabled=false;cancelImport=false;const progress=$('fxwCsvProgress');progress.hidden=false;progress.value=0;setStatus('Preparing secure batch import…');
- let saved=0,duplicates=0,failed=0,scanned=0,batch=[],batchIds=new Set();
+ let saved=0,duplicates=0,failed=0,scanned=0,batch=[];
+ const seenSignatures=new Set();
  const BATCH_SIZE=200;
  const writeWithRetry=async(items)=>{let lastError;for(let attempt=0;attempt<3;attempt++){try{await DB.putMany('journal_trades',uid,items);return;}catch(error){lastError=error;if(attempt<2)await new Promise(resolve=>setTimeout(resolve,350*(attempt+1)));}}throw lastError;};
  const flush=async()=>{if(!batch.length)return;const current=batch;batch=[];batchIds.clear();await writeWithRetry(current);saved+=current.length;};
  try{
-  // Avoid pulling the entire journal into memory before a CSV import.
+  // Build a durable deduplication index from prior CSV imports before accepting new rows.
+  // This also catches duplicates left by older row-number-based import IDs.
+  const existingTrades=await DB.list('journal_trades',uid);
+  for(const existing of existingTrades){if(existing?.source==='csv_import')seenSignatures.add(signature(existing));}
   let header=true,lastProgress=0;
   await scanCSV(activeFile,parsed.delimiter,row=>{
    if(cancelImport)return;
    if(header){header=false;return;}
    const t=mappedRow(row);scanned++;if(!t.symbol){failed++;return;}
-   const id=stableImportId(t,scanned);if(batchIds.has(id)){duplicates++;return;}batchIds.add(id);
+   const tradeSignature=signature(t);if(seenSignatures.has(tradeSignature)){duplicates++;return;}seenSignatures.add(tradeSignature);
+   const id=stableImportId(t);
    const record={...t,id,source:'csv_import',importedAt:new Date().toISOString(),status:'closed'};
    batch.push({id,data:record});
    if(batch.length>=BATCH_SIZE)return flush();
