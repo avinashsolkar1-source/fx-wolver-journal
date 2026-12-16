@@ -102,6 +102,13 @@ jobs:
           echo "=== HTML HEAD AND EXTERNAL RESOURCE REFERENCES ==="
           sed -n '1,18p' /tmp/fxw/public/index.html
           grep -R -n -E 'https?://|@import' /tmp/fxw/public --include='*.html' --include='*.css' | head -180 || true
+
+          echo "=== ALL APP AND INTRO LOOP / TIMER / NETWORK EXECUTION SITES ==="
+          grep -n -i -E 'while\\s*\\(|for\\s*\\(|do\\s*\\{|setInterval|setTimeout|requestAnimationFrame|fetch\\(|createClient|startApp|render\\(' /tmp/fxw/public/js/app.js /tmp/fxw/public/js/intro.js | head -320 || true
+          echo "=== APP FINAL 180 LINES ==="
+          tail -180 /tmp/fxw/public/js/app.js
+          echo "=== INTRO FINAL 120 LINES ==="
+          tail -120 /tmp/fxw/public/js/intro.js
           echo "=== APP TOP-LEVEL EXECUTION AND LOOP SEARCH ==="
           grep -n -E '^(while|for\s*\(|setInterval|setTimeout|render\(|startApp\(|Promise\.)|while\s*\(true\)' /tmp/fxw/public/js/app.js /tmp/fxw/public/js/intro.js || true
           echo "=== SUPABASE CONFIG AND API INITIALIZATION ==="
