@@ -156,6 +156,35 @@ fi
 cp supabase-config.js public/js/config.js
 cp repair/public/_headers public/_headers
 
+# Put the build identity and critical HTML response policy at the Worker
+# boundary. This bypasses stale edge HTML and guarantees the browser CSP
+# permits the configured Supabase Auth/API origin.
+python3 - <<'PY'
+import os, pathlib
+path = pathlib.Path("worker.js")
+source = path.read_text()
+old = "    return env.ASSETS.fetch(request);"
+build = os.environ.get("GITHUB_SHA") or "local-build"
+new = f'''    const isHtml = url.pathname === "/" || url.pathname === "/index.html" || url.pathname.toLowerCase().endsWith(".html");
+    const assetUrl = new URL(request.url);
+    if (isHtml) assetUrl.searchParams.set("__fxw_build", "{build}");
+    const assetResponse = await env.ASSETS.fetch(isHtml ? new Request(assetUrl.toString(), request) : request);
+    if (!isHtml) return assetResponse;
+    const headers = new Headers(assetResponse.headers);
+    headers.set("Cache-Control", "no-store, max-age=0, must-revalidate");
+    headers.set("CDN-Cache-Control", "no-store");
+    headers.set("Cloudflare-CDN-Cache-Control", "no-store");
+    headers.set("X-FXW-Build-ID", "{build}");
+    headers.set("Content-Security-Policy", "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://fcrecppoehnllmprnoxu.supabase.co wss://fcrecppoehnllmprnoxu.supabase.co; frame-ancestors 'none'; base-uri 'self'; form-action 'self'");
+    return new Response(assetResponse.body, {{ status: assetResponse.status, statusText: assetResponse.statusText, headers }});'''
+if source.count(old) != 1:
+    raise SystemExit("Expected Worker static asset response point exactly once")
+path.write_text(source.replace(old, new, 1))
+print("Installed Worker-level HTML cache bypass, build identity, and Supabase CSP.")
+PY
+node --input-type=module --check < worker.js
+
+
 # Publish Supabase's browser bundle locally so a third-party CDN outage cannot
 # block HTML parsing or leave the startup splash above the login form.
 SDK_FILE="node_modules/@supabase/supabase-js/dist/umd/supabase.js"
@@ -439,6 +468,10 @@ for html in pathlib.Path("public").rglob("*.html"):
 PY
 
 # Fail safely if the public JavaScript is invalid or the admin controller was not included.
+grep -q 'X-FXW-Build-ID' worker.js || { echo "Worker build identity header is missing"; exit 1; }
+grep -q 'Cloudflare-CDN-Cache-Control' worker.js || { echo "Worker HTML cache policy is missing"; exit 1; }
+grep -q 'connect-src.*fcrecppoehnllmprnoxu.supabase.co' worker.js || { echo "Worker CSP does not allow Supabase"; exit 1; }
+
 node --check public/js/api.js
 node --check public/js/auth.js
 node --check public/js/admin.js
