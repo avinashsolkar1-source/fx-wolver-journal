@@ -85,5 +85,20 @@ jobs:
           cat /tmp/fxw/wrangler.toml
           echo "=== WORKER SCRIPT CANDIDATES ==="
           find /tmp/fxw -maxdepth 3 -type f \( -name '*worker*' -o -name 'index.js' -o -name 'index.ts' \) -print
+
+          echo "=== STARTUP SCREEN MARKUP AND WRAPPERS ==="
+          grep -n -i -C 10 -E 'id="(setupScreen|authScreen|blockedScreen|appRoot)"|id="(loginForm|signupForm|authMsg)"|Security Connection|Securing Connection|Connecting securely' /tmp/fxw/public/index.html | head -400 || true
+          echo "=== INTRO / SPLASH SCRIPT ==="
+          sed -n '1,320p' /tmp/fxw/public/js/intro.js 2>/dev/null || true
+          echo "=== AUTH / CONFIG / API SCRIPT TAG ORDER ==="
+          grep -n -E '<script[^>]+(intro|supabase|config|api|auth|startup-rescue)' /tmp/fxw/public/index.html || true
+          echo "=== ARCHIVE SECURITY HEADERS ==="
+          cat /tmp/fxw/public/_headers 2>/dev/null || true
+          echo "=== AUTH ELEMENTS REQUIRED BY AUTH BUNDLE ==="
+          for id in authScreen setupScreen blockedScreen appRoot loginForm signupForm lEmail lPass sName sEmail sPass sPass2 authMsg authTabs; do
+            if grep -q "id=\"$id\"" /tmp/fxw/public/index.html; then echo "FOUND $id"; else echo "MISSING $id"; fi
+          done
+          echo "=== SUPABASE CONFIG AND API INITIALIZATION ==="
+          grep -n -E 'SUPABASE_URL|SUPABASE_ANON_KEY|createClient|throw new Error|supabase-js' /tmp/fxw/public/js/config.js /tmp/fxw/public/js/api.js /tmp/fxw/public/index.html 2>/dev/null | head -120 || true
           echo "=== DEPLOY SCRIPT ==="
           sed -n '1,240p' deploy.sh
