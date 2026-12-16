@@ -29,7 +29,7 @@ async function parseCSV(text,delimiter){
  row.push(cell);if(row.some(v=>String(v).trim()))rows.push(row);
  return rows;
 }
-function detectDelimiter(text){const first=(text.split(/\r?\n/).find(x=>x.trim())||'');return [',',';','\t'].map(d=>({d,n:(first.match(new RegExp(d==='\t'?'\\t':d===';'?';':',','g'))||[]).length})).sort((a,b)=>b.n-a.n)[0].d;}
+function detectDelimiter(text){const counts={',':0,';':0,'\t':0};let quoted=false;for(let i=0;i<text.length;i++){const ch=text[i];if(ch==='"'){if(quoted&&text[i+1]==='"'){i++;continue;}quoted=!quoted;continue;}if(!quoted&&(ch==='\r'||ch==='\n'))break;if(!quoted&&Object.prototype.hasOwnProperty.call(counts,ch))counts[ch]++;}return Object.entries(counts).sort((a,b)=>b[1]-a[1])[0][0];}
 function num(v){if(v==null)return null;let s=String(v).trim().replace(/[,$€£₹\s]/g,'');if(!s||s==='-'||s==='—')return null;const par=/^\(.*\)$/.test(s);s=s.replace(/[()]/g,'');const n=Number(s);return Number.isFinite(n)?(par?-n:n):null;}
 function dateValue(v){if(!v)return '';const s=String(v).trim();if(/^\d{4}[-/]\d{1,2}[-/]\d{1,2}/.test(s))return s.replace(' ','T');const d=new Date(s);return Number.isNaN(d.getTime())?s:d.toISOString();}
 function findNewTradeForm(){
@@ -101,14 +101,14 @@ function mount(){
  if($('fxwCsvImport'))return;
  styles();
  const card=document.createElement('section');card.id='fxwCsvImport';
- card.innerHTML='<div class="fxw-ci-head"><div class="fxw-ci-icon">⇧</div><div><div class="fxw-ci-kicker">Trade data import</div><div class="fxw-ci-title">Import trades from CSV</div></div></div><p class="fxw-ci-sub">Upload a broker CSV up to <strong>6 MB</strong>. Files are scanned in small chunks and saved in batches to keep the page responsive. Review the preview before importing.</p><div class="fxw-ci-drop" id="fxwCsvDrop" role="button" tabindex="0" aria-label="Drop a broker CSV file here"><strong>⇩ Drop your broker CSV here</strong><small>Drag a .csv file from your PC, or choose a file below.<br>We will preview it automatically.</small></div><div class="fxw-ci-actions"><input id="fxwCsvFile" type="file" accept=".csv,text/csv,.txt,text/plain"><button id="fxwCsvPreview" type="button">Preview CSV</button><button id="fxwCsvSave" class="primary" type="button" disabled>Import trades</button><button id="fxwCsvCancel" type="button" hidden>Stop safely</button></div><div id="fxwCsvMap" class="fxw-ci-map" hidden></div><progress id="fxwCsvProgress" max="100" value="0" hidden></progress><div id="fxwCsvStatus" class="fxw-ci-status" role="status" aria-live="polite">CSV import is available inside New Trade.</div><div id="fxwCsvTable"></div>';
+ card.innerHTML='<div class="fxw-ci-head"><div class="fxw-ci-icon">⇧</div><div><div class="fxw-ci-kicker">Trade data import</div><div class="fxw-ci-title">Import trades from CSV</div></div></div><p class="fxw-ci-sub">Upload a broker CSV up to <strong>25 MB</strong>. Files are scanned in small chunks and saved in batches to keep the page responsive. Review the preview before importing.</p><div class="fxw-ci-drop" id="fxwCsvDrop" role="button" tabindex="0" aria-label="Drop a broker CSV file here"><strong>⇩ Drop your broker CSV here</strong><small>Drag a .csv file from your PC, or choose a file below.<br>We will preview it automatically.</small></div><div class="fxw-ci-actions"><input id="fxwCsvFile" type="file" accept=".csv,text/csv,.txt,text/plain"><button id="fxwCsvPreview" type="button">Preview CSV</button><button id="fxwCsvSave" class="primary" type="button" disabled>Import trades</button><button id="fxwCsvCancel" type="button" hidden>Stop safely</button></div><div id="fxwCsvMap" class="fxw-ci-map" hidden></div><progress id="fxwCsvProgress" max="100" value="0" hidden></progress><div id="fxwCsvStatus" class="fxw-ci-status" role="status" aria-live="polite">CSV import is available inside New Trade.</div><div id="fxwCsvTable"></div>';
  const footer=form.querySelector('.fxw-trade-action-footer');
  if(footer)footer.insertAdjacentElement('beforebegin',card);
  else{const submit=form.querySelector('button[type="submit"],input[type="submit"]');if(submit)submit.insertAdjacentElement('beforebegin',card);else form.insertBefore(card,form.firstChild);}
  $('fxwCsvPreview').addEventListener('click',preview);
  $('fxwCsvFile').addEventListener('change',()=>{if($('fxwCsvFile').files[0])preview();});
  const drop=$('fxwCsvDrop');
- const acceptCsv=file=>{if(!file)return;if(!/\.(csv|txt)$/i.test(file.name)&&file.type!=='text/csv'&&file.type!=='text/plain'){setStatus('Please drop a CSV or TXT export file.',true);return;}if(file.size>6*1024*1024){setStatus('CSV is '+(file.size/1048576).toFixed(2)+' MB. Maximum supported size is 6 MB.',true);return;}const dt=new DataTransfer();dt.items.add(file);$('fxwCsvFile').files=dt.files;preview();};
+ const acceptCsv=file=>{if(!file)return;if(!/\.(csv|txt)$/i.test(file.name)&&file.type!=='text/csv'&&file.type!=='text/plain'){setStatus('Please drop a CSV or TXT export file.',true);return;}if(file.size>25*1024*1024){setStatus('CSV is '+(file.size/1048576).toFixed(2)+' MB. Maximum supported size is 25 MB.',true);return;}const dt=new DataTransfer();dt.items.add(file);$('fxwCsvFile').files=dt.files;preview();};
  drop.addEventListener('click',()=> $('fxwCsvFile').click());
  drop.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('fxwCsvFile').click();}});
  ['dragenter','dragover'].forEach(type=>drop.addEventListener(type,e=>{e.preventDefault();e.stopPropagation();card.classList.add('fxw-ci-drag');}));
@@ -120,60 +120,60 @@ function mount(){
  const copyBtn=[...form.querySelectorAll('button')].find(el=>/^copy\s+summary$/i.test(String(el.innerText||el.getAttribute('aria-label')||'').trim().replace(/\s+/g,' ')));
  if(copyBtn&&!copyBtn.dataset.fxwCopySummary){copyBtn.dataset.fxwCopySummary='1';copyBtn.addEventListener('click',async e=>{e.preventDefault();e.stopImmediatePropagation();const rows=[...form.querySelectorAll('input:not([type=hidden]):not([type=file]),select,textarea')].filter(el=>el.value?.trim()).map(el=>{const label=el.id?form.querySelector('label[for="'+CSS.escape(el.id)+'"]'):el.closest('label');const name=(label?.textContent||el.getAttribute('aria-label')||el.name||el.id||'Trade detail').trim().replace(/\s+/g,' ');return name+': '+el.value.trim();});const summary=['FX WOLVER — TRADE SUMMARY',...rows].join('\n');try{if(navigator.clipboard?.writeText)await navigator.clipboard.writeText(summary);else{const area=document.createElement('textarea');area.value=summary;area.style.position='fixed';area.style.opacity='0';document.body.appendChild(area);area.select();const ok=document.execCommand('copy');area.remove();if(!ok)throw Error('Clipboard unavailable');}setStatus('Trade summary copied to clipboard.');}catch(err){setStatus('Could not copy summary. Please allow clipboard access and try again.',true);}},true);}
 }
-let parsed=null,headers=[],mapped={},previewRows=[];
+let parsed=null,headers=[],mapped={},previewRows=[],csvEncoding='utf-8';
 function setStatus(s,bad){const el=$('fxwCsvStatus');if(el){el.textContent=s;el.style.color=bad?'#ef4444':'var(--muted)';}}
 let previewToken=0,activeFile=null,previewSample=[],cancelImport=false;
 function detectDelimiter(text){const first=(text.split(/\r?\n/).find(x=>x.trim())||'');return [',',';','\t'].map(d=>({d,n:first.split(d).length-1})).sort((a,b)=>b.n-a.n)[0].d;}
-async function scanCSV(file,delimiter,onRow,onProgress){
- const decoder=new TextDecoder('utf-8');let row=[],cell='',quoted=false,skipLF=false,buffer='',offset=0;
+function detectCSVEncoding(bytes){
+ if(bytes.length>=2&&bytes[0]===0xFF&&bytes[1]===0xFE)return 'utf-16le';
+ if(bytes.length>=2&&bytes[0]===0xFE&&bytes[1]===0xFF)return 'utf-16be';
+ if(bytes.length>=4&&bytes[0]===0x3C&&bytes[1]===0x00&&bytes[2]===0x3F&&bytes[3]===0x00)return 'utf-16le';
+ if(bytes.length>=4&&bytes[0]===0x00&&bytes[1]===0x3C&&bytes[2]===0x00&&bytes[3]===0x3F)return 'utf-16be';
+ return 'utf-8';
+}
+async function scanCSV(file,delimiter,onRow,onProgress,encoding='utf-8'){
+ const decoder=new TextDecoder(encoding);let row=[],cell='',quoted=false,skipLF=false,buffer='',offset=0;
  const emit=async()=>{if(row.some(v=>String(v).trim())){const result=onRow(row);if(result&&typeof result.then==='function')await result;}row=[];};
- while(offset<file.size){
-  const chunk=await file.slice(offset,Math.min(offset+128*1024,file.size)).arrayBuffer();offset+=chunk.byteLength;
-  buffer+=decoder.decode(chunk,{stream:offset<file.size});
-  if(onProgress)onProgress(offset,file.size);
+ const consume=async(final=false)=>{
   let i=0;
   while(i<buffer.length){
    const ch=buffer[i],next=buffer[i+1];
-   if(skipLF){skipLF=false;if(ch==='\n'){i++;continue;}}
+   if(skipLF){skipLF=false;if(ch==='\\n'){i++;continue;}}
    if(quoted){
     if(ch==='"'){
-     if(i+1>=buffer.length&&offset<file.size)break;
+     if(i+1>=buffer.length&&!final)break;
      if(next==='"'){cell+='"';i+=2;continue;}
      quoted=false;
     }else cell+=ch;
    }else if(ch==='"')quoted=true;
    else if(ch===delimiter){row.push(cell);cell='';}
-   else if(ch==='\r'||ch==='\n'){row.push(cell);cell='';await emit();if(ch==='\r')skipLF=true;}
+   else if(ch==='\\r'||ch==='\\n'){row.push(cell);cell='';await emit();if(ch==='\\r')skipLF=true;}
    else cell+=ch;
    i++;
   }
   buffer=buffer.slice(i);
+ };
+ while(offset<file.size){
+  const chunk=await file.slice(offset,Math.min(offset+128*1024,file.size)).arrayBuffer();offset+=chunk.byteLength;
+  buffer+=decoder.decode(chunk,{stream:offset<file.size});
+  if(onProgress)onProgress(offset,file.size);
+  await consume(false);
   await new Promise(resolve=>setTimeout(resolve,0));
  }
  buffer+=decoder.decode();
- for(let i=0;i<buffer.length;i++){
-  const ch=buffer[i],next=buffer[i+1];
-  if(skipLF){skipLF=false;if(ch==='\n')continue;}
-  if(quoted){
-   if(ch==='"'&&next==='"'){cell+='"';i++;}
-   else if(ch==='"')quoted=false;
-   else cell+=ch;
-  }else if(ch==='"')quoted=true;
-  else if(ch===delimiter){row.push(cell);cell='';}
-  else if(ch==='\r'||ch==='\n'){row.push(cell);cell='';await emit();if(ch==='\r')skipLF=true;}
-  else cell+=ch;
- }
+ await consume(true);
  row.push(cell);await emit();
 }
 async function preview(){
  const token=++previewToken,file=$('fxwCsvFile').files[0];if(!file){setStatus('Please choose a CSV file first.',true);return;}
  if(!/\.(csv|txt)$/i.test(file.name)&&file.type!=='text/csv'&&file.type!=='text/plain'){setStatus('Please choose a CSV or TXT file.',true);return;}
- const MAX_CSV_BYTES=6*1024*1024;
+ const MAX_CSV_BYTES=25*1024*1024;
  if(file.size>MAX_CSV_BYTES){setStatus('CSV is '+(file.size/1048576).toFixed(2)+' MB. Maximum supported size is 6 MB. Please split the export into smaller files.',true);$('fxwCsvFile').value='';return;}
  activeFile=file;parsed=[];previewRows=[];previewSample=[];$('fxwCsvSave').disabled=true;$('fxwCsvPreview').disabled=true;
  setStatus('Reading CSV… 0 KB / '+formatBytes(file.size)+' (0%)');
  try{
-  const head=await file.slice(0,65536).text();if(token!==previewToken)return;
+  const firstBytes=new Uint8Array(await file.slice(0,65536).arrayBuffer());if(token!==previewToken)return;
+  const encoding=detectCSVEncoding(firstBytes);csvEncoding=encoding;const head=new TextDecoder(encoding).decode(firstBytes);
   const delimiter=detectDelimiter(head);let count=0,headerSeen=false,lastProgress=0;
   await scanCSV(file,delimiter,row=>{
    if(token!==previewToken)return;
@@ -187,11 +187,12 @@ async function preview(){
    }
    count++;if(previewSample.length<8)previewSample.push(row);
    if(count%5000===0)setStatus('Scanning CSV… '+count.toLocaleString()+' rows checked.');
-  },(bytes,total)=>{if(bytes-lastProgress>=128*1024||bytes===total){lastProgress=bytes;const pct=Math.round(bytes/Math.max(1,total)*100);setStatus('Reading CSV… '+formatBytes(bytes)+' / '+formatBytes(total)+' ('+pct+'%) · '+count.toLocaleString()+' rows found');}});
+  },(bytes,total)=>{if(bytes-lastProgress>=128*1024||bytes===total){lastProgress=bytes;const pct=Math.round(bytes/Math.max(1,total)*100);setStatus('Reading CSV… '+formatBytes(bytes)+' / '+formatBytes(total)+' ('+pct+'%) · '+count.toLocaleString()+' rows found');}},encoding);
 
   if(!headerSeen||!count)throw Error('CSV must contain a header row and at least one trade row.');
   parsed={file,delimiter,rowCount:count};renderMapping();renderPreview();
-  setStatus(count.toLocaleString()+' rows scanned without loading the full file into memory. Review mapping, then import.');
+  setStatus(count.toLocaleString()+' trades detected. Import is starting automatically…');
+  if(mapped.symbol!=null)await save();else setStatus('CSV read, but Symbol / Instrument column was not detected. Choose it in the mapping above to continue.',true);
  }catch(e){parsed=null;activeFile=null;$('fxwCsvSave').disabled=true;setStatus(e.message||'Could not read this CSV.',true);}
  finally{if(token===previewToken)$('fxwCsvPreview').disabled=false;}
 }
@@ -274,7 +275,7 @@ async function save(){
    batch.push({id,data:record});
    if(batch.length>=BATCH_SIZE)await flush();
    if(scanned%100===0)setStatus((cancelImport?'Stopping… ':'Importing… ')+formatBytes(activeFile.size)+' · '+scanned.toLocaleString()+'/'+parsed.rowCount.toLocaleString()+' rows scanned; '+saved.toLocaleString()+' safely saved.');
-  },(bytes,total)=>{if(bytes-lastProgress>=128*1024||bytes===total){lastProgress=bytes;const pct=Math.round(bytes/Math.max(1,total)*100);progress.value=pct;setStatus('Importing… '+formatBytes(bytes)+' / '+formatBytes(total)+' ('+pct+'%) · '+scanned.toLocaleString()+' rows scanned · '+saved.toLocaleString()+' saved');}});
+  },(bytes,total)=>{if(bytes-lastProgress>=128*1024||bytes===total){lastProgress=bytes;const pct=Math.round(bytes/Math.max(1,total)*100);progress.value=pct;setStatus('Importing… '+formatBytes(bytes)+' / '+formatBytes(total)+' ('+pct+'%) · '+scanned.toLocaleString()+' rows scanned · '+saved.toLocaleString()+' saved');}},csvEncoding);
 
   await flush();
   // Avoid the full app render here; it reloads the entire journal and may freeze after bulk import.
