@@ -54,6 +54,12 @@ function styles(){if($('fxwCsvStyles'))return;const s=document.createElement('st
 #fxwCsvImport .fxw-ci-title{font-size:16px;letter-spacing:-.3px;font-weight:800;margin:0;color:var(--text,inherit)}
 #fxwCsvImport .fxw-ci-kicker{font-size:10px;text-transform:uppercase;letter-spacing:1.1px;color:#38bdf8;font-weight:800;margin-bottom:3px}
 #fxwCsvImport .fxw-ci-sub{font-size:12px;color:var(--muted,#94a3b8);line-height:1.65;margin:10px 0 16px;max-width:720px}
+#fxwCsvImport .fxw-ci-drop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;min-height:112px;margin:12px 0;padding:18px;border:1.5px dashed var(--line,#64748b);border-radius:14px;background:rgba(56,189,248,.035);text-align:center;color:var(--muted,#94a3b8);transition:border-color .16s,background .16s,transform .16s;cursor:pointer}
+#fxwCsvImport .fxw-ci-drop strong{font-size:13px;color:var(--text,inherit)}
+#fxwCsvImport .fxw-ci-drop small{font-size:11px;line-height:1.5}
+#fxwCsvImport.fxw-ci-drag .fxw-ci-drop{border-color:#38bdf8;background:rgba(56,189,248,.12);transform:translateY(-1px)}
+#dlg.fxw-image-drag-active #fImgPreview{outline:2px dashed #38bdf8;outline-offset:5px;border-radius:12px}
+#dlg.fxw-image-drag-active #fImgPreview:after{content:'Drop screenshot to attach to this trade';display:block;font-size:11px;color:#38bdf8;font-weight:700;text-align:center;margin-top:7px}
 #fxwCsvImport .fxw-ci-actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 #fxwCsvImport input[type=file]{flex:1 1 220px;min-width:0;max-width:100%;font:500 12px inherit;color:var(--text,inherit);padding:10px;border:1px dashed var(--line,#475569);border-radius:11px;background:rgba(148,163,184,.05)}
 #fxwCsvImport button{border:1px solid var(--line,#475569);border-radius:11px;padding:10px 15px;font:700 12px inherit;cursor:pointer;transition:transform .16s,filter .16s}
@@ -94,12 +100,23 @@ function mount(){
  if($('fxwCsvImport'))return;
  styles();
  const card=document.createElement('section');card.id='fxwCsvImport';
- card.innerHTML='<div class="fxw-ci-head"><div class="fxw-ci-icon">⇧</div><div><div class="fxw-ci-kicker">Trade data import</div><div class="fxw-ci-title">Import trades from CSV</div></div></div><p class="fxw-ci-sub">Upload an export from MetaTrader, TradingView, Binance or another broker. We will recognise trade direction, symbol, lot size, entry and exit prices, profit/loss, fees and dates where those columns exist. Review the preview, then import directly into your journal.</p><div class="fxw-ci-actions"><input id="fxwCsvFile" type="file" accept=".csv,text/csv,.txt,text/plain"><button id="fxwCsvPreview" type="button">Preview CSV</button><button id="fxwCsvSave" class="primary" type="button" disabled>Import trades</button></div><div id="fxwCsvMap" class="fxw-ci-map" hidden></div><div id="fxwCsvStatus" class="fxw-ci-status" role="status">CSV import is available inside New Trade.</div><div id="fxwCsvTable"></div>';
+ card.innerHTML='<div class="fxw-ci-head"><div class="fxw-ci-icon">⇧</div><div><div class="fxw-ci-kicker">Trade data import</div><div class="fxw-ci-title">Import trades from CSV</div></div></div><p class="fxw-ci-sub">Upload an export from MetaTrader, TradingView, Binance or another broker. We will recognise trade direction, symbol, lot size, entry and exit prices, profit/loss, fees and dates where those columns exist. Review the preview, then import directly into your journal.</p><div class="fxw-ci-drop" id="fxwCsvDrop" role="button" tabindex="0" aria-label="Drop a broker CSV file here"><strong>⇩ Drop your broker CSV here</strong><small>Drag a .csv file from your PC, or choose a file below.<br>We will preview it automatically.</small></div><div class="fxw-ci-actions"><input id="fxwCsvFile" type="file" accept=".csv,text/csv,.txt,text/plain"><button id="fxwCsvPreview" type="button">Preview CSV</button><button id="fxwCsvSave" class="primary" type="button" disabled>Import trades</button></div><div id="fxwCsvMap" class="fxw-ci-map" hidden></div><div id="fxwCsvStatus" class="fxw-ci-status" role="status">CSV import is available inside New Trade.</div><div id="fxwCsvTable"></div>';
  const submit=form.querySelector('button[type="submit"],input[type="submit"]');
  if(submit)submit.insertAdjacentElement('beforebegin',card);else form.insertBefore(card,form.firstChild);
  $('fxwCsvPreview').addEventListener('click',preview);
  $('fxwCsvFile').addEventListener('change',()=>{if($('fxwCsvFile').files[0])preview();});
+ const drop=$('fxwCsvDrop');
+ const acceptCsv=file=>{if(!file)return;if(!/\\.(csv|txt)$/i.test(file.name)&&file.type!=='text/csv'&&file.type!=='text/plain'){setStatus('Please drop a CSV or TXT export file.',true);return;}const dt=new DataTransfer();dt.items.add(file);$('fxwCsvFile').files=dt.files;preview();};
+ drop.addEventListener('click',()=> $('fxwCsvFile').click());
+ drop.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('fxwCsvFile').click();}});
+ ['dragenter','dragover'].forEach(type=>drop.addEventListener(type,e=>{e.preventDefault();e.stopPropagation();card.classList.add('fxw-ci-drag');}));
+ ['dragleave','dragend'].forEach(type=>drop.addEventListener(type,e=>{e.preventDefault();if(!drop.contains(e.relatedTarget))card.classList.remove('fxw-ci-drag');}));
+ drop.addEventListener('drop',e=>{e.preventDefault();e.stopPropagation();card.classList.remove('fxw-ci-drag');acceptCsv([...(e.dataTransfer?.files||[])].find(file=>/\\.(csv|txt)$/i.test(file.name)||file.type==='text/csv'||file.type==='text/plain'));});
  $('fxwCsvSave').addEventListener('click',save);
+ const dlg=$('dlg');
+ if(dlg&&!dlg.dataset.fxwImageDropUi){dlg.dataset.fxwImageDropUi='1';['dragenter','dragover'].forEach(type=>dlg.addEventListener(type,e=>{if([...(e.dataTransfer?.items||[])].some(x=>x.type?.startsWith('image/')))dlg.classList.add('fxw-image-drag-active');}));['dragleave','drop'].forEach(type=>dlg.addEventListener(type,()=>dlg.classList.remove('fxw-image-drag-active')));}
+ const copyBtn=[...form.querySelectorAll('button')].find(el=>/^copy\\s+summary$/i.test(String(el.innerText||el.getAttribute('aria-label')||'').trim().replace(/\\s+/g,' ')));
+ if(copyBtn&&!copyBtn.dataset.fxwCopySummary){copyBtn.dataset.fxwCopySummary='1';copyBtn.addEventListener('click',async e=>{e.preventDefault();e.stopImmediatePropagation();const rows=[...form.querySelectorAll('input:not([type=hidden]):not([type=file]),select,textarea')].filter(el=>el.value?.trim()).map(el=>{const label=el.id?form.querySelector('label[for="'+CSS.escape(el.id)+'"]'):el.closest('label');const name=(label?.textContent||el.getAttribute('aria-label')||el.name||el.id||'Trade detail').trim().replace(/\\s+/g,' ');return name+': '+el.value.trim();});const summary=['FX WOLVER — TRADE SUMMARY',...rows].join('\\n');try{if(navigator.clipboard?.writeText)await navigator.clipboard.writeText(summary);else{const area=document.createElement('textarea');area.value=summary;area.style.position='fixed';area.style.opacity='0';document.body.appendChild(area);area.select();const ok=document.execCommand('copy');area.remove();if(!ok)throw Error('Clipboard unavailable');}setStatus('Trade summary copied to clipboard.');}catch(err){setStatus('Could not copy summary. Please allow clipboard access and try again.',true);}});}
 }
 let parsed=null,headers=[],mapped={},previewRows=[];
 function setStatus(s,bad){const el=$('fxwCsvStatus');if(el){el.textContent=s;el.style.color=bad?'#ef4444':'var(--muted)';}}
