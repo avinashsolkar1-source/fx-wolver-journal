@@ -274,6 +274,54 @@ PY
   fi
 done < <(find public -type f -name '*.html' -print0)
 
+# Add an independent escape hatch before any app/vendor scripts can block startup.
+# If the security intro or a network-dependent script stalls, reveal the auth screen.
+python3 - <<'PY'
+import pathlib, re
+for html in pathlib.Path("public").rglob("*.html"):
+    source = html.read_text()
+    rescue = r"""<script id="fxw-startup-rescue">
+(function(){
+  var done=false;
+  function rescue(){
+    if(done) return;
+    var body=document.body;
+    if(!body) return;
+    var text=(body.innerText||body.textContent||'').toLowerCase();
+    var stuck=/securing connection|security connection|connecting securely/.test(text);
+    if(!stuck) return;
+    done=true;
+    var setup=document.getElementById('setupScreen');
+    var auth=document.getElementById('authScreen');
+    var app=document.getElementById('appRoot');
+    if(setup){setup.hidden=true;setup.style.setProperty('display','none','important');}
+    if(app){app.hidden=true;app.style.setProperty('display','none','important');}
+    if(auth){auth.hidden=false;auth.style.setProperty('display','block','important');}
+    document.querySelectorAll('[id*="splash"],[class*="splash"],[id*="intro"],[class*="intro"]').forEach(function(el){
+      var t=(el.innerText||el.textContent||'').toLowerCase();
+      if(/securing connection|security connection|connecting securely/.test(t)){
+        el.hidden=true;el.style.setProperty('display','none','important');
+      }
+    });
+    var msg=document.getElementById('authMsg');
+    if(msg){msg.hidden=false;msg.textContent='Startup was interrupted. The page is available now; please try signing in again.';}
+  }
+  document.addEventListener('DOMContentLoaded',function(){
+    setTimeout(rescue,8000);
+    setTimeout(rescue,12000);
+    try{new MutationObserver(rescue).observe(document.documentElement,{childList:true,subtree:true,characterData:true});}catch(e){}
+  });
+  setTimeout(rescue,10000);
+})();
+</script>"""
+    if 'id="fxw-startup-rescue"' not in source:
+        updated, count = re.subn(r'</head\s*>', rescue + '\n</head>', source, count=1, flags=re.I)
+        if count != 1:
+            raise SystemExit(f"Could not add startup rescue to {html}: head tag missing")
+        html.write_text(updated)
+        print(f"Added independent startup rescue to {html}")
+PY
+
 # Bust browser caches for the updated app and profile target UI scripts.
 python3 - <<'PY'
 import pathlib, re
@@ -282,7 +330,7 @@ for html in pathlib.Path("public").rglob("*.html"):
     changed = False
     for filename, version in (
         ("app.js", "weekly-report-en-20261213"),
-        ("auth.js", "session-safe-startup-20261216"),
+        ("auth.js", "session-safe-startup-rescue-20261216"),
         ("api.js", "journal-batch-200-20261216"),
         ("target-chart.js", "profile-target-position-fix-20261213"),
         ("csv-import.js", "broker-csv-final-20261216"),
