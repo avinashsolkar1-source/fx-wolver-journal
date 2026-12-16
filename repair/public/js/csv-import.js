@@ -123,7 +123,7 @@ function mount(){
 let parsed=null,headers=[],mapped={},previewRows=[],csvEncoding='utf-8';
 function setStatus(s,bad){const el=$('fxwCsvStatus');if(el){el.textContent=s;el.style.color=bad?'#ef4444':'var(--muted)';}}
 let previewToken=0,activeFile=null,previewSample=[],cancelImport=false;
-function detectDelimiter(text){const first=(text.split(/\r?\n/).find(x=>x.trim())||'');return [',',';','\t'].map(d=>({d,n:first.split(d).length-1})).sort((a,b)=>b.n-a.n)[0].d;}
+function detectDelimiter(text){const counts={',':0,';':0,'\t':0};let quoted=false;for(let i=0;i<text.length;i++){const ch=text[i];if(ch==='"'){if(quoted&&text[i+1]==='"'){i++;continue;}quoted=!quoted;continue;}if(!quoted&&(ch==='\r'||ch==='\n'))break;if(!quoted&&Object.prototype.hasOwnProperty.call(counts,ch))counts[ch]++;}return Object.entries(counts).sort((a,b)=>b[1]-a[1])[0][0];}
 function detectCSVEncoding(bytes){
  if(bytes.length>=2&&bytes[0]===0xFF&&bytes[1]===0xFE)return 'utf-16le';
  if(bytes.length>=2&&bytes[0]===0xFE&&bytes[1]===0xFF)return 'utf-16be';
@@ -138,7 +138,7 @@ async function scanCSV(file,delimiter,onRow,onProgress,encoding='utf-8'){
   let i=0;
   while(i<buffer.length){
    const ch=buffer[i],next=buffer[i+1];
-   if(skipLF){skipLF=false;if(ch==='\\n'){i++;continue;}}
+   if(skipLF){skipLF=false;if(ch==='\n'){i++;continue;}}
    if(quoted){
     if(ch==='"'){
      if(i+1>=buffer.length&&!final)break;
@@ -147,7 +147,7 @@ async function scanCSV(file,delimiter,onRow,onProgress,encoding='utf-8'){
     }else cell+=ch;
    }else if(ch==='"')quoted=true;
    else if(ch===delimiter){row.push(cell);cell='';}
-   else if(ch==='\\r'||ch==='\\n'){row.push(cell);cell='';await emit();if(ch==='\\r')skipLF=true;}
+   else if(ch==='\r'||ch==='\n'){row.push(cell);cell='';await emit();if(ch==='\r')skipLF=true;}
    else cell+=ch;
    i++;
   }
@@ -168,7 +168,7 @@ async function preview(){
  const token=++previewToken,file=$('fxwCsvFile').files[0];if(!file){setStatus('Please choose a CSV file first.',true);return;}
  if(!/\.(csv|txt)$/i.test(file.name)&&file.type!=='text/csv'&&file.type!=='text/plain'){setStatus('Please choose a CSV or TXT file.',true);return;}
  const MAX_CSV_BYTES=25*1024*1024;
- if(file.size>MAX_CSV_BYTES){setStatus('CSV is '+(file.size/1048576).toFixed(2)+' MB. Maximum supported size is 6 MB. Please split the export into smaller files.',true);$('fxwCsvFile').value='';return;}
+ if(file.size>MAX_CSV_BYTES){setStatus('CSV is '+(file.size/1048576).toFixed(2)+' MB. Maximum supported size is 25 MB. Please split the export into smaller files.',true);$('fxwCsvFile').value='';return;}
  activeFile=file;parsed=[];previewRows=[];previewSample=[];$('fxwCsvSave').disabled=true;$('fxwCsvPreview').disabled=true;
  setStatus('Reading CSV… 0 KB / '+formatBytes(file.size)+' (0%)');
  try{
