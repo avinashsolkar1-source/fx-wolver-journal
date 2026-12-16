@@ -29,6 +29,9 @@ jobs:
           set -euo pipefail
           mkdir -p /tmp/fxw
           python3 -m zipfile -e FXWOLVER-Worker-GitHub-Ready.zip /tmp/fxw
+          echo "=== APP STARTUP INITIALIZATION ==="
+          sed -n '1,90p' /tmp/fxw/public/js/app.js
+          grep -n -i -C 8 -E "startApp|DB\.list|trades\s*=|notes\s*=|capsules\s*=|habits\s*=" /tmp/fxw/public/js/app.js | tail -260 || true
           echo "=== ARCHIVE FILE LIST ==="
           find /tmp/fxw -maxdepth 5 -type f -print | sort
           echo "=== TRADE FORM AND RISK REWARD SOURCE SEARCH ==="
