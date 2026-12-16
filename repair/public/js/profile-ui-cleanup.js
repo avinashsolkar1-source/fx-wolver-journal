@@ -22,7 +22,7 @@ function cleanProfileCsvUploads(){
  // Remove legacy/static uploader cards wherever they were rendered outside New Trade.
  document.querySelectorAll('section,article,.card,.panel,.form-group,.form-row').forEach(panel=>{
   if(panel.closest('#dlg')||panel.closest('#fxwStudioOverlay'))return;
-  const text=(panel.innerText||panel.textContent||'').replace(/\\s+/g,' ').trim();
+  const text=(panel.innerText||panel.textContent||'').replace(/\s+/g,' ').trim();
   if(/Trade data import/i.test(text)&&/Import trades from CSV/i.test(text)&&/Drop your broker CSV here/i.test(text))panel.remove();
  });
  document.querySelectorAll('input[type="file"]').forEach(input=>{
@@ -30,7 +30,7 @@ function cleanProfileCsvUploads(){
   if(input.closest('#dlg')||input.closest('#fxwStudioOverlay'))return;
   const meta=[input.id,input.name,input.accept,input.getAttribute('data-import'),input.getAttribute('aria-label'),input.title].join(' ').toLowerCase();
   const nearby=(input.parentElement?.textContent||'')+' '+(input.closest('label')?.textContent||'');
-  if(!/csv|spreadsheet|trade history|broker|import trades|text\\/csv/.test(meta+' '+nearby))return;
+  if(!/csv|spreadsheet|trade history|broker|import trades|text\/csv/.test(meta+' '+nearby))return;
   const wrapper=input.closest('.full,.form-group,.form-row,.field,label')||input;
   if(wrapper!==input&&wrapper.parentElement)wrapper.remove();else input.remove();
  });
