@@ -44,6 +44,16 @@ async function parse(bytes, delimiter, encoding='utf-8') {
   assert.equal(rowsBoundary[1][1].length, padding.length);
   assert.deepEqual(rowsBoundary[2], ['GBPUSD', 'ok', 'done']);
 
+  const bulkText = 'Symbol,Side,Qty,PnL\n' + Array.from({length:108000}, (_, i) => 'EURUSD,BUY,0.1,' + (i % 17)).join('\n') + '\n';
+  let bulkCount = 0, browserYields = 0;
+  const originalTimeout = global.setTimeout;
+  global.setTimeout = (fn, ms, ...args) => { browserYields++; return originalTimeout(fn, 0, ...args); };
+  try {
+    await scanCSV(new MemoryFile(Buffer.from(bulkText)), ',', () => { bulkCount++; }, null, 'utf-8');
+  } finally { global.setTimeout = originalTimeout; }
+  assert.equal(bulkCount, 108001, 'header plus 108,000 trade rows should be parsed');
+  assert(browserYields >= 10, 'large imports must yield control to the browser between chunks');
+
   assert.equal(detectDelimiter('A;B;C\n1;2;3'), ';');
   assert.equal(detectDelimiter('A\tB\tC\n1\t2\t3'), '\t');
 
