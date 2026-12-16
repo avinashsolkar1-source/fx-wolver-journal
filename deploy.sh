@@ -156,10 +156,19 @@ fi
 cp supabase-config.js public/js/config.js
 cp repair/public/_headers public/_headers
 
-# Load the Supabase browser SDK before config.js, api.js, and auth.js.
+# Publish Supabase's browser bundle locally so a third-party CDN outage cannot
+# block HTML parsing or leave the startup splash above the login form.
+SDK_FILE="node_modules/@supabase/supabase-js/dist/umd/supabase.js"
+if [ ! -f "$SDK_FILE" ]; then
+  echo "Missing local Supabase browser SDK at $SDK_FILE"
+  exit 1
+fi
+cp "$SDK_FILE" public/js/supabase.js
+
+# Load the locally hosted Supabase SDK before config.js, api.js, and auth.js.
 while IFS= read -r -d '' html; do
-  if grep -q 'src="/js/config.js"' "$html" && ! grep -q 'supabase-js' "$html"; then
-    sed -i 's#<script src="/js/config.js"></script>#<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="/js/config.js"></script>#' "$html"
+  if grep -q 'src="/js/config.js"' "$html" && ! grep -q 'src="/js/supabase.js"' "$html"; then
+    sed -i 's#<script src="/js/config.js"></script>#<script src="/js/supabase.js"></script><script src="/js/config.js"></script>#' "$html"
   fi
   # Load the admin controller after the existing app/auth scripts have been defined.
   if grep -q 'src="/js/app.js"' "$html" && ! grep -q 'src="/js/admin.js"' "$html"; then
@@ -358,6 +367,10 @@ for token in ("getElementById('authScreen')", "getElementById('splash')", "displ
         raise SystemExit("Startup rescue smoke check failed: missing " + token)
 if 'src="/js/startup-rescue.js' not in html:
     raise SystemExit("Startup rescue script is not referenced by index.html")
+if 'src="/js/supabase.js"></script><script src="/js/config.js"' not in html:
+    raise SystemExit("Locally hosted Supabase SDK must load before config.js")
+if "cdn.jsdelivr.net/npm/@supabase/supabase-js" in html:
+    raise SystemExit("Blocking external Supabase CDN reference must not remain")
 print("Startup smoke checks passed: splash can be hidden and sign-in form is present.")
 PY
 
@@ -368,6 +381,7 @@ for html in pathlib.Path("public").rglob("*.html"):
     text = html.read_text()
     changed = False
     for filename, version in (
+        ("supabase.js", "local-supabase-sdk-20261216"),
         ("app.js", "weekly-report-en-20261213"),
         ("auth.js", "session-safe-startup-rescue-20261216"),
         ("api.js", "journal-batch-200-20261216"),
