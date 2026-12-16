@@ -1,4 +1,5 @@
 /* FX WOLVER Journal: Supabase Auth with one-time migration from old local browser data. */
+/* Startup rescue lives in the HTML head and does not depend on this auth bundle. */
 (function () {
   const $ = id => document.getElementById(id);
   const screens = ['setupScreen','authScreen','blockedScreen','appRoot'];
