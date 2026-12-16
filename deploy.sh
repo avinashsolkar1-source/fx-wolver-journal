@@ -183,7 +183,7 @@ for filename in ("journal-enhancements.js", "discipline-notes.js"):
     if f'src="/js/{filename}' in text:
         continue
     tag = f'<script src="/js/{filename}"></script>'
-    updated, count = re.subn(r'</body\\s*>', tag + '\\n</body>', text, count=1, flags=re.I)
+    updated, count = re.subn(r'</body\s*>', tag + '\n</body>', text, count=1, flags=re.I)
     if count != 1:
         raise SystemExit(f"Could not safely inject {filename} into {path}")
     text = updated
