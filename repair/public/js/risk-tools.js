@@ -25,12 +25,12 @@ function styles(){
 `;document.head.appendChild(s);
 }
 function addTradeFields(){
- const form=$('form#form'),entry=$('fEntry'),rr=$('fRR');if(!form||!entry||!rr)return;
+ const form=$('form'),entry=$('fEntry'),rr=$('fRR');if(!form||!entry||!rr)return;
  if(!$('fStopLoss')){
   const wrap=document.createElement('div');wrap.innerHTML='<div><label for="fStopLoss">Stop Loss (SL)</label><input type="number" step="any" id="fStopLoss" placeholder="Planned stop price"></div><div><label for="fTakeProfit">Take Profit (TP)</label><input type="number" step="any" id="fTakeProfit" placeholder="Planned target price"></div>';
   const host=entry.closest('div');if(host&&host.parentElement){const sl=wrap.firstElementChild,tp=wrap.lastElementChild;host.insertAdjacentElement('afterend',sl);sl.insertAdjacentElement('afterend',tp);}
  }
- rr.readOnly=true;rr.title='Calculated automatically from Entry, Stop Loss and Take Profit.';
+ rr.title='Calculated automatically when Entry, Stop Loss and Take Profit are valid; otherwise you can enter a manual ratio.';
  rr.placeholder='Auto-calculated from SL and TP';
  let panel=$('fxwRiskLive');
  if(!panel){panel=document.createElement('div');panel.id='fxwRiskLive';panel.innerHTML='<div style="font-size:11px;font-weight:850;letter-spacing:.08em;margin-bottom:9px">LIVE RISK–REWARD</div><div class="fxw-rr-grid"><div class="fxw-risk-metric"><small>Risk distance</small><b id="fxwRiskDist">—</b></div><div class="fxw-risk-metric"><small>Reward distance</small><b id="fxwRewardDist">—</b></div><div class="fxw-risk-metric"><small>Risk : Reward</small><b id="fxwRRValue">Add SL & TP</b></div><div class="fxw-risk-metric"><small>Break-even win rate</small><b id="fxwBEValue">—</b></div></div><div id="fxwRiskHint" style="font-size:10px;color:var(--muted);margin-top:8px">Choose Entry, Stop Loss and Take Profit. The saved Risk : Reward field updates automatically.</div>';rr.closest('div').insertAdjacentElement('afterend',panel);}
@@ -42,8 +42,8 @@ function addTradeFields(){
   $('fxwRRValue').textContent=valid?'1 : '+fmt(ratio,2):'Check prices';
   $('fxwBEValue').textContent=valid?fmt(100/(1+ratio),1)+'%':'—';
   $('fxwRiskHint').textContent=valid?'Valid '+dir+' setup. R:R saved automatically as 1:'+fmt(ratio,2)+'.': 'For '+dir+', '+(dir==='Buy'?'SL must be below Entry and TP above Entry.':'SL must be above Entry and TP below Entry.');
-  rr.value=valid?'1:'+fmt(ratio,2):'';
-  form.dataset.fxwRiskRatio=valid?rr.value:'';
+  if(valid){rr.value='1:'+fmt(ratio,2);rr.readOnly=true;form.dataset.fxwRiskCalculated='1';form.dataset.fxwRiskRatio=rr.value;}
+  else{if(form.dataset.fxwRiskCalculated==='1')rr.value='';rr.readOnly=false;delete form.dataset.fxwRiskCalculated;form.dataset.fxwRiskRatio='';}
  }
  ['fEntry','fStopLoss','fTakeProfit','fDir'].forEach(id=>$(id)?.addEventListener('input',calc));
  $('fDir')?.addEventListener('change',calc);
