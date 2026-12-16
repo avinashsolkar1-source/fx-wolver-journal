@@ -82,6 +82,7 @@ async function parse(bytes, delimiter, encoding='utf-8') {
   vm.runInNewContext(source.slice(idStart, idEnd) + '\nthis.testStableId=stableImportId;', mapperContext);
   const baseTrade = {date:'2026-12-16',symbol:'EURUSD',side:'buy',entry:1.1,exit:1.11,quantity:.2,stopLoss:1.095,takeProfit:1.12,pnl:125};
   assert.equal(mapperContext.testStableId(baseTrade), mapperContext.testStableId({...baseTrade}));
+  assert.notEqual(mapperContext.testStableId(baseTrade,1), mapperContext.testStableId(baseTrade,2), 'identical-looking rows at different CSV positions must both import');
   assert.notEqual(mapperContext.testStableId(baseTrade), mapperContext.testStableId({...baseTrade,takeProfit:1.13}));
 
 

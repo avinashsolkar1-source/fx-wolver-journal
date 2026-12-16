@@ -268,7 +268,7 @@ function renderPreview(){
  if(previewRows.length){const filled=fillNewTradeForm(previewRows[0]);const note=$('fxwCsvStatus');if(note)note.textContent='Preview ready: '+(parsed?.rowCount||0).toLocaleString()+' trades detected. '+(filled?'First trade details (including entry price and lot size) have been filled into the form. ':'')+'Import will save all CSV rows to your cloud journal automatically.';}
 }
 function signature(t){return [t.date,t.symbol,t.side,t.entry,t.exit,t.quantity,t.stopLoss,t.takeProfit,t.pnl].join('|').toLowerCase();}
-function stableImportId(t){const value=signature(t);let hash=2166136261;for(let i=0;i<value.length;i++){hash^=value.charCodeAt(i);hash=Math.imul(hash,16777619);}return 'csv_'+(hash>>>0).toString(36);}
+function stableImportId(t,rowNumber){const value=signature(t)+'|row:'+String(rowNumber??'');let hash=2166136261;for(let i=0;i<value.length;i++){hash^=value.charCodeAt(i);hash=Math.imul(hash,16777619);}return 'csv_'+(hash>>>0).toString(36);}
 function formatBytes(bytes){return Math.round(bytes/1024).toLocaleString()+' KB';}
 async function save(){
  const button=$('fxwCsvSave');if(!parsed||!activeFile||!parsed.rowCount)return;
@@ -287,7 +287,7 @@ async function save(){
    if(cancelImport)return;
    if(header){header=false;return;}
    const t=mappedRow(row);scanned++;if(!t.symbol){failed++;return;}
-   const id=stableImportId(t);if(batchIds.has(id)){duplicates++;return;}batchIds.add(id);
+   const id=stableImportId(t,scanned);if(batchIds.has(id)){duplicates++;return;}batchIds.add(id);
    const record={...t,id,source:'csv_import',importedAt:new Date().toISOString(),status:'closed'};
    batch.push({id,data:record});
    if(batch.length>=BATCH_SIZE)return flush();
