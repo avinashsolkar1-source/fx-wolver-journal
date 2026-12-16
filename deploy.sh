@@ -202,6 +202,32 @@ PY
 
 done < <(find public -type f -name '*.html' -print0)
 
+# Inject dependent scripts after their prerequisite scripts exist (the archive does not ship these tags).
+while IFS= read -r -d '' html; do
+  if grep -q 'src="/js/csv-import.js' "$html" && ! grep -q 'src="/js/risk-tools.js' "$html"; then
+    python3 - "$html" <<'PY'
+import pathlib, re, sys
+path = pathlib.Path(sys.argv[1])
+text = path.read_text()
+updated, count = re.subn(r'<script src="/js/csv-import.js(?:\?[^"]*)?"></script>', '<script src="/js/csv-import.js?v=broker-csv-final-20261216"></script>\n<script src="/js/risk-tools.js?v=risk-lab-final-20261216"></script>', text, count=1, flags=re.I)
+if count != 1:
+    raise SystemExit(f"Could not inject risk-tools.js into {path}")
+path.write_text(updated)
+PY
+  fi
+  if grep -q 'src="/js/risk-tools.js' "$html" && ! grep -q 'src="/js/journal-enhancements.js' "$html"; then
+    python3 - "$html" <<'PY'
+import pathlib, re, sys
+path = pathlib.Path(sys.argv[1])
+text = path.read_text()
+updated, count = re.subn(r'<script src="/js/risk-tools.js(?:\?[^"]*)?"></script>', '<script src="/js/risk-tools.js?v=risk-lab-final-20261216"></script>\n<script src="/js/journal-enhancements.js?v=journal-notes-final-20261216"></script>', text, count=1, flags=re.I)
+if count != 1:
+    raise SystemExit(f"Could not inject journal-enhancements.js into {path}")
+path.write_text(updated)
+PY
+  fi
+done < <(find public -type f -name '*.html' -print0)
+
 # Bust browser caches for the updated app and profile target UI scripts.
 python3 - <<'PY'
 import pathlib, re
@@ -242,6 +268,7 @@ node --check public/js/feature-matrix.js
 node --check public/js/csv-import.js
 node --check public/js/csv-worker.js
 node --check public/js/screenshot-import.js
+node --check public/js/app.js
 node --check public/js/risk-tools.js
 node --check public/js/journal-enhancements.js
 node repair/tests/csv-import.test.cjs
