@@ -83,10 +83,10 @@ function polishTradeActions(form){
  let footer=form.querySelector('.fxw-trade-action-footer');
  if(!footer){footer=document.createElement('div');footer.className='fxw-trade-action-footer';footer.setAttribute('aria-label','Trade form actions');}
  const buttons=[...form.querySelectorAll('button,input[type="submit"],input[type="button"]')].filter(el=>!el.closest('#fxwCsvImport'));
- const find=(re)=>buttons.find(el=>re.test(String(el.innerText||el.value||el.getAttribute('aria-label')||'').trim().replace(/\\s+/g,' ')));
- const summary=find(/^copy\\s+summary$/i);
+ const find=(re)=>buttons.find(el=>re.test(String(el.innerText||el.value||el.getAttribute('aria-label')||'').trim().replace(/\s+/g,' ')));
+ const summary=find(/^copy\s+summary$/i);
  const cancel=find(/^cancel$/i);
- const save=find(/^save(?:\\s+trade)?$/i);
+ const save=find(/^save(?:\s+trade)?$/i);
  const ordered=[summary,cancel,save].filter(Boolean);
  if(!ordered.length)return;
  ordered.forEach(el=>{if(el.parentElement!==footer)footer.appendChild(el);});
@@ -116,8 +116,8 @@ function mount(){
  $('fxwCsvSave').addEventListener('click',save);
  const dlg=$('dlg');
  if(dlg&&!dlg.dataset.fxwImageDropUi){dlg.dataset.fxwImageDropUi='1';['dragenter','dragover'].forEach(type=>dlg.addEventListener(type,e=>{if([...(e.dataTransfer?.items||[])].some(x=>x.type?.startsWith('image/')))dlg.classList.add('fxw-image-drag-active');}));['dragleave','drop'].forEach(type=>dlg.addEventListener(type,()=>dlg.classList.remove('fxw-image-drag-active')));}
- const copyBtn=[...form.querySelectorAll('button')].find(el=>/^copy\\s+summary$/i.test(String(el.innerText||el.getAttribute('aria-label')||'').trim().replace(/\\s+/g,' ')));
- if(copyBtn&&!copyBtn.dataset.fxwCopySummary){copyBtn.dataset.fxwCopySummary='1';copyBtn.addEventListener('click',async e=>{e.preventDefault();e.stopImmediatePropagation();const rows=[...form.querySelectorAll('input:not([type=hidden]):not([type=file]),select,textarea')].filter(el=>el.value?.trim()).map(el=>{const label=el.id?form.querySelector('label[for="'+CSS.escape(el.id)+'"]'):el.closest('label');const name=(label?.textContent||el.getAttribute('aria-label')||el.name||el.id||'Trade detail').trim().replace(/\\s+/g,' ');return name+': '+el.value.trim();});const summary=['FX WOLVER — TRADE SUMMARY',...rows].join('\\n');try{if(navigator.clipboard?.writeText)await navigator.clipboard.writeText(summary);else{const area=document.createElement('textarea');area.value=summary;area.style.position='fixed';area.style.opacity='0';document.body.appendChild(area);area.select();const ok=document.execCommand('copy');area.remove();if(!ok)throw Error('Clipboard unavailable');}setStatus('Trade summary copied to clipboard.');}catch(err){setStatus('Could not copy summary. Please allow clipboard access and try again.',true);}});}
+ const copyBtn=[...form.querySelectorAll('button')].find(el=>/^copy\s+summary$/i.test(String(el.innerText||el.getAttribute('aria-label')||'').trim().replace(/\s+/g,' ')));
+ if(copyBtn&&!copyBtn.dataset.fxwCopySummary){copyBtn.dataset.fxwCopySummary='1';copyBtn.addEventListener('click',async e=>{e.preventDefault();e.stopImmediatePropagation();const rows=[...form.querySelectorAll('input:not([type=hidden]):not([type=file]),select,textarea')].filter(el=>el.value?.trim()).map(el=>{const label=el.id?form.querySelector('label[for="'+CSS.escape(el.id)+'"]'):el.closest('label');const name=(label?.textContent||el.getAttribute('aria-label')||el.name||el.id||'Trade detail').trim().replace(/\s+/g,' ');return name+': '+el.value.trim();});const summary=['FX WOLVER — TRADE SUMMARY',...rows].join('\n');try{if(navigator.clipboard?.writeText)await navigator.clipboard.writeText(summary);else{const area=document.createElement('textarea');area.value=summary;area.style.position='fixed';area.style.opacity='0';document.body.appendChild(area);area.select();const ok=document.execCommand('copy');area.remove();if(!ok)throw Error('Clipboard unavailable');}setStatus('Trade summary copied to clipboard.');}catch(err){setStatus('Could not copy summary. Please allow clipboard access and try again.',true);}});}
 }
 let parsed=null,headers=[],mapped={},previewRows=[];
 function setStatus(s,bad){const el=$('fxwCsvStatus');if(el){el.textContent=s;el.style.color=bad?'#ef4444':'var(--muted)';}}
@@ -167,7 +167,7 @@ function setFormField(field,value){
   quantity:['lot size','lots','lot','volume','quantity','qty','size'],
   pnl:['profit','profit loss','pnl','p&l','net profit','result']
  }[field]||[];
- const normField=s=>String(s||'').toLowerCase().replace(/[_-]+/g,' ').replace(/[^a-z0-9 ]/g,' ').replace(/\\s+/g,' ').trim();
+ const normField=s=>String(s||'').toLowerCase().replace(/[_-]+/g,' ').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
  const nodes=[...form.querySelectorAll('input:not([type=file]):not([type=hidden]),select,textarea')];
  const target=nodes.find(el=>{
   const id=normField(el.id),name=normField(el.name),ph=normField(el.placeholder),aria=normField(el.getAttribute('aria-label'));
