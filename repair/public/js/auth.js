@@ -64,12 +64,20 @@
     if(appStarting)return;
     appStarting=true;
     localStorage.setItem('fxw_active_uid',user.id);
+    // Show the signed-in shell immediately; migration runs after startup.
+    show('appRoot');
     try {
-      if(!retry)await migrateLegacy(user.id);
-      show('appRoot');
-      const result=await startApp({user});
+      const startup = Promise.resolve().then(()=>startApp({user}));
+      const result = await Promise.race([
+        startup,
+        new Promise((_,reject)=>setTimeout(()=>reject(new Error('Cloud journal connection timed out. Check your connection and retry.')),15000))
+      ]);
       if(result!=='ok')throw new Error('The cloud journal did not finish initializing.');
       $('fxwStartupError')?.remove();
+      if(!retry) migrateLegacy(user.id).catch(e=>{
+        console.error('Legacy journal migration failed:',e);
+        toast('Some older local records could not sync yet. Your sign-in is active; retry cloud sync later.',true);
+      });
     } catch(e) {
       console.error(e);
       showStartupError(user,e);
