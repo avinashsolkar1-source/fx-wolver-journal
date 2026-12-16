@@ -138,22 +138,27 @@ PY
   fi
 done < <(find public -type f -name '*.html' -print0)
 
-  # Load the CSV drag-and-drop importer after the Supabase-backed DB API is ready.
-  if grep -q 'src="/js/api.js' "$html" && ! grep -q 'src="/js/csv-import.js' "$html"; then
+# Load the CSV importer on each public page, after the API script when present.
+while IFS= read -r -d '' html; do
+  if ! grep -q 'src="/js/csv-import.js' "$html"; then
     python3 - "$html" <<'PY'
 import pathlib, re, sys
 path = pathlib.Path(sys.argv[1])
 text = path.read_text()
+tag = '<script src="/js/csv-import.js?v=broker-csv-dragdrop-20261216"></script>'
 updated, count = re.subn(
     r'(<script src="/js/api\.js(?:\?[^"]*)?"></script>)',
-    r'\1\n<script src="/js/csv-import.js?v=broker-csv-dragdrop-20261216"></script>',
+    r'\1\n' + tag,
     text, count=1, flags=re.I
 )
+if count == 0:
+    updated, count = re.subn(r'</body\s*>', tag + '\n</body>', text, count=1, flags=re.I)
 if count != 1:
-    raise SystemExit(f"Could not inject csv-import.js into {path}: api.js tag not found")
+    raise SystemExit(f"Could not safely inject csv-import.js into {path}")
 path.write_text(updated)
 PY
   fi
+done < <(find public -type f -name '*.html' -print0)
 
 # Bust browser caches for the updated app and profile target UI scripts.
 python3 - <<'PY'
