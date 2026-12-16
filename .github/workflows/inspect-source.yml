@@ -31,6 +31,12 @@ jobs:
           python3 -m zipfile -e FXWOLVER-Worker-GitHub-Ready.zip /tmp/fxw
           echo "=== ARCHIVE FILE LIST ==="
           find /tmp/fxw -maxdepth 5 -type f -print | sort
+          echo "=== TRADE FORM AND RISK REWARD SOURCE SEARCH ==="
+          grep -R -n -i -C 5 -E "risk.?reward|riskReward|risk_reward|entry.?price|stop.?loss|lot.?size|take.?profit|target.?price|new.?trade|trade.?modal" /tmp/fxw/public/js /tmp/fxw/public/index.html 2>/dev/null | head -500 || true
+          echo "=== APP FORM MARKUP / SCRIPT ENTRY ==="
+          grep -n -i -C 5 -E "id=.dlg|id=.fEntry|id=.fStop|id=.fTarget|id=.fQty|id=.fLots|Entry Price|Stop Loss|Lot Size|Risk Reward" /tmp/fxw/public/index.html | head -260 || true
+          echo "=== APP JAVASCRIPT FORM FUNCTIONS ==="
+          grep -n -E "function (open|save|edit|render).*Trade|fEntry|fStop|fTarget|fQty|fLots|risk.?reward" /tmp/fxw/public/js/app.js | head -240 || true
           echo "=== TARGET FIELD SOURCE SEARCH ==="
           grep -R -n -i -C 4 -E "Target amount|Target title|targetTitle|targetAmount|target_name|target_amount|pTarget" /tmp/fxw/public /tmp/fxw/repair 2>/dev/null | head -240 || true
           echo "=== PROFILE TARGET FIELDS ==="
