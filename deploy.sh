@@ -428,7 +428,7 @@ build = os.environ.get("GITHUB_SHA") or str(int(time.time()))
 for html in pathlib.Path("public").rglob("*.html"):
     source = html.read_text()
     source, count = re.subn(
-        r'(src="/js/[^"?]+\\.js)(?:\\?[^"]*)?"',
+        r'(src="/js/[^"?]+[.]js)(?:[?][^"]*)?"',
         lambda match: match.group(1) + "?v=" + build + '"',
         source,
         flags=re.I,
