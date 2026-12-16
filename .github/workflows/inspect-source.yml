@@ -31,41 +31,6 @@ jobs:
           python3 -m zipfile -e FXWOLVER-Worker-GitHub-Ready.zip /tmp/fxw
           echo "=== ARCHIVE FILE LIST ==="
           find /tmp/fxw -maxdepth 5 -type f -print | sort
-          echo "=== TRADE FORM AND RISK REWARD SOURCE SEARCH ==="
-          grep -R -n -i -C 5 -E "risk.?reward|riskReward|risk_reward|entry.?price|stop.?loss|lot.?size|take.?profit|target.?price|new.?trade|trade.?modal" /tmp/fxw/public/js /tmp/fxw/public/index.html 2>/dev/null | head -500 || true
-          echo "=== NOTES VIEW HTML ==="
-          sed -n '210,300p' /tmp/fxw/public/index.html
-          echo "=== NOTES DIALOG HTML ==="
-          sed -n '409,450p' /tmp/fxw/public/index.html
-          echo "=== APP TRADE SUBMIT AND NOTES CODE ==="
-          grep -n "getElementById('form').onsubmit\\|getElementById('noteForm').onsubmit\\|HABIT_LIST\\|function renderHabits\\|function renderNotes" /tmp/fxw/public/js/app.js
-          sed -n '510,610p' /tmp/fxw/public/js/app.js
-          sed -n '710,790p' /tmp/fxw/public/js/app.js
-          echo "=== INDEX SCRIPT TAGS ==="
-          tail -20 /tmp/fxw/public/index.html
-          echo "=== COMPLETE TRADE FORM ==="
-          sed -n '350,415p' /tmp/fxw/public/index.html
-          echo "=== APP FORM SAVE AND EDIT ==="
-          sed -n '445,510p' /tmp/fxw/public/js/app.js
-          grep -n -E "onsubmit|DB\\.put|trades\\.push|function render" /tmp/fxw/public/js/app.js | head -120
-          echo "=== NOTES AND DISCIPLINE HTML ==="
-          grep -n -E 'id="v-notes"|id="v-discipline"|id="v-ai"|noteDlg|discipline|habit' /tmp/fxw/public/index.html | head -180
-          echo "=== NOTES DISCIPLINE HANDLERS ==="
-          sed -n '600,710p' /tmp/fxw/public/js/app.js
-          echo "=== SCRIPT TAGS ==="
-          tail -50 /tmp/fxw/public/index.html
-          echo "=== CSV FILES IN ARCHIVE ==="
-          find /tmp/fxw -type f | grep -E 'csv|risk-tools|repair' | head -100 || true
-          echo "=== TRADE FORM HTML ==="
-          sed -n '80,230p' /tmp/fxw/public/index.html
-          echo "=== APP TRADE FORM JS ==="
-          sed -n '430,540p' /tmp/fxw/public/js/app.js
-          echo "=== APP TRADE SAVE / RENDER JS ==="
-          grep -n -E "form\.onsubmit|addEventListener\(.submit|function save|function renderTrades|function render\(" /tmp/fxw/public/js/app.js | head -60
-          echo "=== APP FORM MARKUP / SCRIPT ENTRY ==="
-          grep -n -i -C 5 -E "id=.dlg|id=.fEntry|id=.fStop|id=.fTarget|id=.fQty|id=.fLots|Entry Price|Stop Loss|Lot Size|Risk Reward" /tmp/fxw/public/index.html | head -260 || true
-          echo "=== APP JAVASCRIPT FORM FUNCTIONS ==="
-          grep -n -E "function (open|save|edit|render).*Trade|fEntry|fStop|fTarget|fQty|fLots|risk.?reward" /tmp/fxw/public/js/app.js | head -240 || true
           echo "=== TARGET FIELD SOURCE SEARCH ==="
           grep -R -n -i -C 4 -E "Target amount|Target title|targetTitle|targetAmount|target_name|target_amount|pTarget" /tmp/fxw/public /tmp/fxw/repair 2>/dev/null | head -240 || true
           echo "=== PROFILE TARGET FIELDS ==="

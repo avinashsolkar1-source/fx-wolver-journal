@@ -21,26 +21,20 @@ const supabaseClient = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABA
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
 });
 function activeUid() { return localStorage.getItem('fxw_active_uid') || 'guest'; }
-let _lastWriteClock = 0;
+const _lastWrite = new Map();
 async function pullEntries() {
   const { data, error } = await supabaseClient.rpc('fxw_journal_pull');
   if (error) throw error;
   return Array.isArray(data) ? data : [];
 }
-async function pushEntries(entries) {
-  const now = Date.now();
-  const payload = entries.map(entry => {
-    const clientId = String(entry.client_id);
-    // A single monotonic clock avoids retaining one Map entry per imported trade.
-    const u = Math.max(now, _lastWriteClock + 1);
-    _lastWriteClock = u;
-    return { client_id: clientId, data: entry.data ?? {}, deleted: entry.deleted === true, u };
-  });
-  const { error } = await supabaseClient.rpc('fxw_journal_push', { p_entries: payload });
-  if (error) throw error;
-}
 async function pushEntry(clientId, data, deleted = false) {
-  await pushEntries([{ client_id: clientId, data, deleted }]);
+  const now = Date.now();
+  const u = Math.max(now, (_lastWrite.get(clientId) || 0) + 1);
+  _lastWrite.set(clientId, u);
+  const { error } = await supabaseClient.rpc('fxw_journal_push', {
+    p_entries: [{ client_id: clientId, data: data ?? {}, deleted, u }]
+  });
+  if (error) throw error;
 }
 const DB = {
   async profile(uid) {
@@ -80,20 +74,6 @@ const DB = {
   },
   async put(table, uid, id, data) {
     await pushEntry(table + ':' + String(id), { ...data, id: String(id) });
-  },
-  async putMany(table, uid, items) {
-    if (!Array.isArray(items) || !items.length) return;
-    // One server RPC for a small group of journal rows instead of a full journal
-    // pull + network round-trip for every imported trade.
-    // fxw_journal_push validates and accepts up to 200 entries per RPC call.
-    for (let offset = 0; offset < items.length; offset += 200) {
-      const group = items.slice(offset, offset + 200);
-      await pushEntries(group.map(item => ({
-        client_id: table + ':' + String(item.id),
-        data: { ...(item.data || {}), id: String(item.id) },
-        deleted: false
-      })));
-    }
   },
   async del(table, uid, id) { await pushEntry(table + ':' + String(id), {}, true); },
   async habits(uid) {

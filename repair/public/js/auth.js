@@ -38,35 +38,13 @@
     }
     localStorage.setItem('fxw_migrated_'+uid,'1');
   }
-  let appStarting = false;
-  function showStartupError(user,error) {
-    show('appRoot');
-    let panel=$('fxwStartupError');
-    if(!panel){
-      panel=document.createElement('section');panel.id='fxwStartupError';
-      panel.style.cssText='position:relative;z-index:50;margin:18px auto;padding:18px;max-width:680px;border:1px solid #d97706;border-radius:14px;background:#1f2937;color:#fff;font:14px/1.55 system-ui,sans-serif';
-      const heading=document.createElement('strong');heading.textContent='Cloud journal is taking longer to load';
-      const detail=document.createElement('p');detail.id='fxwStartupErrorText';detail.style.cssText='margin:8px 0 14px;color:#e5e7eb';
-      const retry=document.createElement('button');retry.type='button';retry.textContent='Retry loading journal';retry.style.cssText='padding:10px 16px;border:0;border-radius:9px;background:#0284c7;color:white;font-weight:700;cursor:pointer';
-      retry.addEventListener('click',()=>enter(user,true));
-      panel.append(heading,detail,retry);$('appRoot')?.prepend(panel);
-    }
-    const detail=$('fxwStartupErrorText');if(detail)detail.textContent='Your sign-in session is being kept. '+errorText(error)+' You do not need to sign in again.';
-  }
-  async function enter(user,retry=false) {
-    if(appStarting)return;
-    appStarting=true;
+  async function enter(user) {
     localStorage.setItem('fxw_active_uid',user.id);
     try {
-      if(!retry)await migrateLegacy(user.id);
-      show('appRoot');
+      await migrateLegacy(user.id); show('appRoot');
       const result=await startApp({user});
-      if(result!=='ok')throw new Error('The cloud journal did not finish initializing.');
-      $('fxwStartupError')?.remove();
-    } catch(e) {
-      console.error(e);
-      showStartupError(user,e);
-    } finally { appStarting=false; }
+      if(result!=='ok'){show('authScreen');msg('Could not open your cloud journal. Please sign in again.');}
+    } catch(e){console.error(e);show('authScreen');msg('Could not load cloud journal: '+errorText(e));}
   }
   $('loginForm').addEventListener('submit',async e=>{
     e.preventDefault(); const email=$('lEmail').value.trim().toLowerCase(),password=$('lPass').value;
