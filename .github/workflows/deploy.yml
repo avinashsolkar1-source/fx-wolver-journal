@@ -37,6 +37,11 @@ jobs:
         run: |
           curl -fsS --max-time 20 https://fx-wolver-journal.fxwolver.workers.dev/health
           echo
-          curl -fsSI --max-time 20 https://fx-wolver-journal.fxwolver.workers.dev/
+          headers="$(curl -fsSI --max-time 20 https://fx-wolver-journal.fxwolver.workers.dev/)"
+          echo "$headers"
+          echo "$headers" | grep -Eiq '^cache-control:.*no-store' || {
+            echo "Production HTML is still cacheable; refusing to pass startup verification."
+            exit 1
+          }
       - name: Verify production login screen in a real browser
         run: node repair/tests/startup.e2e.cjs
