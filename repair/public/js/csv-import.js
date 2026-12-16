@@ -130,39 +130,53 @@ function detectCSVEncoding(bytes){
  if(bytes.length>=4&&bytes[0]===0x00&&bytes[1]===0x3C&&bytes[2]===0x00&&bytes[3]===0x3F)return 'utf-16be';
  return 'utf-8';
 }
-async function scanCSV(file,delimiter,onRow,onProgress,encoding='utf-8'){
+async function scanCSVMainThread(file,delimiter,onRow,onProgress,encoding='utf-8'){
  const decoder=new TextDecoder(encoding);let row=[],cell='',quoted=false,skipLF=false,buffer='',offset=0;
  const emit=()=>{let pending;if(row.some(v=>String(v).trim()))pending=onRow(row);row=[];return pending;};
  const consume=async(final=false)=>{
-  let i=0;
+  let i=0,started=performance.now();
   while(i<buffer.length){
    const ch=buffer[i],next=buffer[i+1];
-   if(skipLF){skipLF=false;if(ch==='\n'){i++;continue;}}
-   if(quoted){
-    if(ch==='"'){
-     if(i+1>=buffer.length&&!final)break;
-     if(next==='"'){cell+='"';i+=2;continue;}
-     quoted=false;
-    }else cell+=ch;
-   }else if(ch==='"')quoted=true;
+   if(skipLF){skipLF=false;if(ch==='\\n'){i++;continue;}}
+   if(quoted){if(ch==='"'){if(i+1>=buffer.length&&!final)break;if(next==='"'){cell+='"';i+=2;continue;}quoted=false;}else cell+=ch;}
+   else if(ch==='"')quoted=true;
    else if(ch===delimiter){row.push(cell);cell='';}
-   else if(ch==='\r'||ch==='\n'){row.push(cell);cell='';const pending=emit();if(pending&&typeof pending.then==='function')await pending;if(ch==='\r')skipLF=true;}
+   else if(ch==='\\r'||ch==='\\n'){row.push(cell);cell='';const pending=emit();if(pending&&typeof pending.then==='function')await pending;if(ch==='\\r')skipLF=true;}
    else cell+=ch;
    i++;
+   if(i%4096===0&&performance.now()-started>8){buffer=buffer.slice(i);await new Promise(resolve=>setTimeout(resolve,0));i=0;started=performance.now();}
   }
   buffer=buffer.slice(i);
  };
  while(offset<file.size){
-  const chunk=await file.slice(offset,Math.min(offset+128*1024,file.size)).arrayBuffer();offset+=chunk.byteLength;
+  const chunk=await file.slice(offset,Math.min(offset+16*1024,file.size)).arrayBuffer();offset+=chunk.byteLength;
   buffer+=decoder.decode(chunk,{stream:offset<file.size});
   if(onProgress)onProgress(offset,file.size);
   await consume(false);
-  // Yield to the browser between small chunks so the rest of the app remains clickable.
   await new Promise(resolve=>setTimeout(resolve,0));
  }
- buffer+=decoder.decode();
- await consume(true);
- row.push(cell);const pending=emit();if(pending&&typeof pending.then==='function')await pending;
+ buffer+=decoder.decode();await consume(true);row.push(cell);const pending=emit();if(pending&&typeof pending.then==='function')await pending;
+}
+async function scanCSV(file,delimiter,onRow,onProgress,encoding='utf-8'){
+ if(typeof Worker==='undefined')return scanCSVMainThread(file,delimiter,onRow,onProgress,encoding);
+ const worker=new Worker('/js/csv-worker.js?v=csv-worker-20261216');
+ let finished=false,chain=Promise.resolve(),rejectWorker;
+ const completion=new Promise((resolve,reject)=>{
+  rejectWorker=reject;
+  worker.onmessage=event=>{
+   const msg=event.data||{};
+   if(msg.type==='progress'){if(onProgress)onProgress(msg.bytes,file.size);return;}
+   if(msg.type==='batch'){
+    chain=chain.then(async()=>{for(const row of msg.rows){const result=onRow(row);if(result&&typeof result.then==='function')await result;}worker.postMessage({type:'ack',id:msg.id});}).catch(error=>{worker.postMessage({type:'cancel'});reject(error);});
+    return;
+   }
+   if(msg.type==='done'){chain.then(()=>{finished=true;resolve();}).catch(reject);}
+   if(msg.type==='error')reject(new Error(msg.message||'CSV worker failed.'));
+  };
+  worker.onerror=event=>reject(new Error(event.message||'CSV worker crashed.'));
+ });
+ worker.postMessage({type:'start',file,delimiter,encoding});
+ try{await completion;}finally{worker.terminate();}
 }
 async function preview(){
  const token=++previewToken,file=$('fxwCsvFile').files[0];if(!file){setStatus('Please choose a CSV file first.',true);return;}
