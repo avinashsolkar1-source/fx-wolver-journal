@@ -259,7 +259,7 @@ import pathlib, re, sys
 path = pathlib.Path(sys.argv[1])
 text = path.read_text()
 tag = '<script src="/js/profile-ui-cleanup.js"></script>'
-updated, count = re.subn(r'</body\\s*>', tag + '\\n</body>', text, count=1, flags=re.I)
+updated, count = re.subn(r'</body\s*>', tag + '\n</body>', text, count=1, flags=re.I)
 if count != 1:
     raise SystemExit(f"Could not safely inject profile-ui-cleanup.js into {path}")
 path.write_text(updated)
