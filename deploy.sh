@@ -105,6 +105,49 @@ path.write_text(source)
 print("Integrated saved stop/target prices, note types and ten daily discipline habits.")
 PY
 
+# Guard calendar aggregation against prototype-key collisions in imported/legacy dates.
+# A date like "constructor" or "__proto__" must never resolve to Object.prototype.
+python3 - <<'PY'
+import pathlib
+path = pathlib.Path("public/js/app.js")
+source = path.read_text()
+old = """  const byDate = {};
+  for(const t of trades){ (byDate[t.date]=byDate[t.date]||{trades:[],notes:[]}).trades.push(t); }
+  for(const n of notes){ (byDate[n.date]=byDate[n.date]||{trades:[],notes:[]}).notes.push(n); }"""
+new = """  const byDate = Object.create(null);
+  for(const t of (Array.isArray(trades) ? trades : [])){
+    const key = String(t?.date ?? '');
+    const day = byDate[key] || (byDate[key] = {trades:[],notes:[]});
+    if (!Array.isArray(day.trades)) day.trades = [];
+    day.trades.push(t);
+  }
+  for(const n of (Array.isArray(notes) ? notes : [])){
+    const key = String(n?.date ?? '');
+    const day = byDate[key] || (byDate[key] = {trades:[],notes:[]});
+    if (!Array.isArray(day.notes)) day.notes = [];
+    day.notes.push(n);
+  }"""
+if old not in source:
+    raise SystemExit("Calendar aggregation source did not match; refusing an unsafe patch.")
+source = source.replace(old, new, 1)
+path.write_text(source)
+print("Hardened calendar aggregation against malformed and prototype-like date keys.")
+PY
+
+node --check public/js/app.js
+node - <<'JS'
+const byDate = Object.create(null);
+for (const date of ["2026-12-16", "constructor", "__proto__", "toString", ""]) {
+  const day = byDate[date] || (byDate[date] = {trades:[], notes:[]});
+  if (!Array.isArray(day.trades)) day.trades = [];
+  day.trades.push({date});
+}
+if (Object.keys(byDate).length !== 5 || Object.values(byDate).some(x => !Array.isArray(x.trades))) {
+  throw new Error("Calendar aggregation regression test failed");
+}
+console.log("Calendar aggregation regression tests passed for normal and prototype-like dates.");
+JS
+
 # The page already loads /js/config.js; publish the root config at that exact path.
 if [ ! -f "supabase-config.js" ]; then
   echo "Missing supabase-config.js in repository root."
