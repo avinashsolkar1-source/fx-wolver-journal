@@ -44,22 +44,29 @@ async function parseCSV(text,delimiter){
 }
 function num(v){if(v==null)return null;let s=String(v).trim().replace(/[,$€£₹\s]/g,'');if(!s||s==='-'||s==='—')return null;const par=/^\(.*\)$/.test(s);s=s.replace(/[()]/g,'');const n=Number(s);return Number.isFinite(n)?(par?-n:n):null;}
 function dateValue(v){if(v==null||String(v).trim()==='')return '';const s=String(v).trim();const valid=(y,m,d)=>{const x=new Date(Date.UTC(y,m-1,d));return x.getUTCFullYear()===y&&x.getUTCMonth()===m-1&&x.getUTCDate()===d?x.toISOString().slice(0,10):'';};let m=s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/);if(m)return valid(+m[1],+m[2],+m[3]);m=s.match(/^(\d{1,2})[/. -](\d{1,2})[/. -](\d{4})/);if(m){const a=+m[1],b=+m[2],y=+m[3];return a>12?valid(y,b,a):b>12?valid(y,a,b):valid(y,b,a);}if(/^\d+(\.\d+)?$/.test(s)){const n=Number(s);if(n>20000&&n<100000){const d=new Date(Date.UTC(1899,11,30)+n*86400000);return d.toISOString().slice(0,10);}if(n>=1e9){const d=new Date(n>1e12?n:n*1000);if(!Number.isNaN(d.getTime()))return d.toISOString().slice(0,10);}}const d=new Date(s);return Number.isNaN(d.getTime())?'':d.toISOString().slice(0,10);}
+function isProfileContext(el){
+ for(let node=el,depth=0;node&&depth<12;node=node.parentElement,depth++){
+  const identity=[node.id,typeof node.className==='string'?node.className:'',node.getAttribute?.('aria-label')||'',node.getAttribute?.('data-panel')||''].join(' ').toLowerCase();
+  if(/profile/.test(identity))return true;
+  const heads=[...node.querySelectorAll?.('h1,h2,h3,[role="heading"],.modal-title,.dialog-title')||[]].map(x=>(x.textContent||'').trim());
+  if(heads.some(x=>/^(my\\s+)?profile(?:\\s+settings)?$|^account\\s+profile$/i.test(x)))return true;
+  if(node.matches?.('dialog,[role="dialog"],.modal,.modal-content,.dialog')){
+   const title=node.getAttribute('aria-label')||node.getAttribute('data-title')||'';
+   if(/^(my\\s+)?profile(?:\\s+settings)?$|^account\\s+profile$/i.test(title))return true;
+  }
+ }
+ return false;
+}
 function findNewTradeForm(){
  const visible=el=>!!(el&&el.getBoundingClientRect().width&&el.getBoundingClientRect().height);
  const dialogs=[...document.querySelectorAll('dialog,[role="dialog"],.modal,.modal-content,.dialog')].filter(visible);
  const roots=dialogs.length?dialogs:[document];
  for(const root of roots){
+  if(isProfileContext(root))continue;
   const forms=[...root.querySelectorAll('form')].filter(visible);
   for(const form of forms){
-   // CSV trade import belongs only in the dedicated New Trade form.
-   // Never mount it inside Profile or the eight free-writing journal workspaces.
-   if(form.closest('#fxwStudioOverlay'))continue;
-   let ancestor=form,profileContext=false;
-   for(let depth=0;ancestor&&depth<8;depth++,ancestor=ancestor.parentElement){
-    const identity=[ancestor.id,typeof ancestor.className==='string'?ancestor.className:'',ancestor.getAttribute('aria-label')||''].join(' ').toLowerCase();
-    if(/profile/.test(identity)){profileContext=true;break;}
-   }
-   if(profileContext)continue;
+   // Importer belongs only to New Trade; exclude Profile and all journal-writing forms.
+   if(form.closest('#fxwStudioOverlay')||isProfileContext(form))continue;
    const fields=[...form.querySelectorAll('input,select,textarea')];
    const hints=fields.map(x=>[x.id,x.name,x.placeholder,x.getAttribute('aria-label')].join(' ')).join(' ').toLowerCase();
    const labels=(form.innerText||'').toLowerCase();
