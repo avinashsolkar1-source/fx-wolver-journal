@@ -5,7 +5,9 @@ const { chromium } = require('playwright');
   const page = await browser.newPage({ viewport: { width: 1365, height: 900 } });
   const pageErrors = [];
   const failedScripts = [];
+  const failedRequests = [];
   page.on('pageerror', error => pageErrors.push(error.message));
+  page.on('requestfailed', request => failedRequests.push({ url: request.url(), error: request.failure()?.errorText }));
   page.on('response', response => {
     if (response.request().resourceType() === 'script' && response.status() >= 400) {
       failedScripts.push({ url: response.url(), status: response.status() });
@@ -14,11 +16,25 @@ const { chromium } = require('playwright');
 
   try {
     const response = await page.goto('https://fx-wolver-journal.fxwolver.workers.dev/', {
-      waitUntil: 'domcontentloaded',
-      timeout: 45000
+      waitUntil: 'commit',
+      timeout: 20000
     });
     if (!response || !response.ok()) {
       throw new Error('Production page returned HTTP ' + (response && response.status()));
+    }
+
+    let domReady = true;
+    try { await page.waitForLoadState('domcontentloaded', { timeout: 15000 }); }
+    catch (_) { domReady = false; }
+    if (!domReady) {
+      const diagnostic = await page.evaluate(() => ({
+        readyState: document.readyState,
+        body: document.body?.innerText?.slice(0, 500) || '',
+        scripts: Array.from(document.scripts).map(s => s.src || '[inline]'),
+        loadedScripts: performance.getEntriesByType('resource')
+          .filter(x => x.initiatorType === 'script').map(x => x.name)
+      })).catch(e => ({ evaluationError: e.message }));
+      throw new Error('DOM did not become ready after HTTP response: ' + JSON.stringify({ diagnostic, failedRequests, failedScripts, pageErrors }));
     }
 
     await page.waitForFunction(() => {
@@ -61,7 +77,7 @@ const { chromium } = require('playwright');
       })()
     }));
 
-    if (pageErrors.length) throw new Error('Browser JavaScript errors: ' + pageErrors.join(' | '));
+    if (pageErrors.length) throw new Error('Browser JavaScript errors: ' + pageErrors.join(' | ') + '; failed requests: ' + JSON.stringify(failedRequests));
     if (failedScripts.length) throw new Error('Script load failures: ' + JSON.stringify(failedScripts));
     console.log('PRODUCTION STARTUP E2E PASSED', JSON.stringify({ ...result, sdkReady }));
   } finally {
