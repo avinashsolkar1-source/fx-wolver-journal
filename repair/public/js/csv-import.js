@@ -137,11 +137,11 @@ async function scanCSVMainThread(file,delimiter,onRow,onProgress,encoding='utf-8
   let i=0,started=performance.now();
   while(i<buffer.length){
    const ch=buffer[i],next=buffer[i+1];
-   if(skipLF){skipLF=false;if(ch==='\\n'){i++;continue;}}
+   if(skipLF){skipLF=false;if(ch==='\n'){i++;continue;}}
    if(quoted){if(ch==='"'){if(i+1>=buffer.length&&!final)break;if(next==='"'){cell+='"';i+=2;continue;}quoted=false;}else cell+=ch;}
    else if(ch==='"')quoted=true;
    else if(ch===delimiter){row.push(cell);cell='';}
-   else if(ch==='\\r'||ch==='\\n'){row.push(cell);cell='';const pending=emit();if(pending&&typeof pending.then==='function')await pending;if(ch==='\\r')skipLF=true;}
+   else if(ch==='\r'||ch==='\n'){row.push(cell);cell='';const pending=emit();if(pending&&typeof pending.then==='function')await pending;if(ch==='\r')skipLF=true;}
    else cell+=ch;
    i++;
    if(i%4096===0&&performance.now()-started>8){buffer=buffer.slice(i);await new Promise(resolve=>setTimeout(resolve,0));i=0;started=performance.now();}
