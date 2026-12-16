@@ -89,8 +89,10 @@ async function parse(bytes, delimiter, encoding='utf-8') {
   const mappingStart=source.indexOf('function detectMapping(sourceHeaders)');
   const mappingEnd=source.indexOf('\nfunction normalizeFieldName',mappingStart);
   assert(mappingStart>=0&&mappingEnd>mappingStart,'automatic broker column mapping must exist');
-  const mappingContext={aliases,norm};
-  vm.runInNewContext(source.slice(mappingStart,mappingEnd)+'\nthis.detectMapping=detectMapping;',mappingContext);
+  const mappingContext={Date};
+  const aliasesStart=source.indexOf('const aliases=');
+  const aliasesEnd=source.indexOf('\nfunction findNewTradeForm',aliasesStart);
+  vm.runInNewContext(source.slice(aliasesStart,aliasesEnd)+'\nthis.detectMapping=detectMapping;',mappingContext);
   const autoMap=mappingContext.detectMapping(['Open Time','Symbol','Type','Open Price','Close Price','Volume','S/L','T/P','Profit']);
   assert.deepEqual(JSON.parse(JSON.stringify(autoMap)),{date:'0',symbol:'1',side:'2',entry:'3',exit:'4',quantity:'5',stopLoss:'6',takeProfit:'7',pnl:'8'});
   const dateStart=source.indexOf('function dateValue(v)');const dateEnd=source.indexOf('\nfunction findNewTradeForm',dateStart);const dateContext={Date};
