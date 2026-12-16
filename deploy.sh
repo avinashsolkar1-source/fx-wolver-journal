@@ -19,7 +19,7 @@ fi
 sed -i 's/^name = "fxwolver-journal"$/name = "fx-wolver-journal"/' wrangler.toml
 
 # Apply the reviewed cloud-backed frontend over the local-only files in the archive.
-for file in api.js auth.js admin.js plans.js target-chart.js feature-matrix.js csv-import.js screenshot-import.js; do
+for file in api.js auth.js admin.js plans.js target-chart.js feature-matrix.js csv-import.js csv-worker.js screenshot-import.js; do
   if [ ! -f "repair/public/js/$file" ]; then
     echo "Missing repair/public/js/$file"
     exit 1
@@ -162,7 +162,8 @@ for html in pathlib.Path("public").rglob("*.html"):
         ("auth.js", "session-safe-startup-20261216"),
         ("api.js", "journal-batch-200-20261216"),
         ("target-chart.js", "profile-target-position-fix-20261213"),
-        ("csv-import.js", "broker-csv-200-batch-session-safe-20261216"),
+        ("csv-import.js", "broker-csv-worker-20261216"),
+        ("csv-worker.js", "csv-worker-20261216"),
         ("screenshot-import.js", "screenshot-ocr-stream-20261216"),
     ):
         pattern = rf'src="/js/{re.escape(filename)}(?:\?[^"]*)?"'
