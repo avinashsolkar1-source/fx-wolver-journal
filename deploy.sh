@@ -19,7 +19,7 @@ fi
 sed -i 's/^name = "fxwolver-journal"$/name = "fx-wolver-journal"/' wrangler.toml
 
 # Apply the reviewed cloud-backed frontend over the local-only files in the archive.
-for file in api.js auth.js admin.js plans.js target-chart.js feature-matrix.js csv-import.js csv-worker.js journal-enhancements.js discipline-notes.js; do
+for file in api.js auth.js admin.js plans.js target-chart.js feature-matrix.js csv-import.js csv-worker.js journal-enhancements.js; do
   if [ ! -f "repair/public/js/$file" ]; then
     echo "Missing repair/public/js/$file"
     exit 1
@@ -199,13 +199,13 @@ PY
   fi
 done < <(find public -type f -name '*.html' -print0)
 
-# Enable the six structured Notes templates and the daily Discipline checklist.
+# Enable the six structured Notes templates in the existing Notes section.
 while IFS= read -r -d '' html; do
   python3 - "$html" <<'PY'
 import pathlib, re, sys
 path = pathlib.Path(sys.argv[1])
 text = path.read_text()
-for filename in ("journal-enhancements.js", "discipline-notes.js"):
+for filename in ("journal-enhancements.js",):
     if f'src="/js/{filename}' in text:
         continue
     tag = f'<script src="/js/{filename}"></script>'
@@ -276,6 +276,34 @@ path.write_text(source)
 print("Hardened analytics against invalid dates and prototype-like imported labels.")
 PY
 
+# Extend the existing Discipline habit checklist in place; do not create another tab or widget.
+python3 - <<'PY'
+import pathlib
+app = pathlib.Path("public/js/app.js")
+source = app.read_text()
+old = "const HABIT_LIST=['Followed my trading plan','No revenge trading','Journaled today','Managed risk properly'];"
+new = "const HABIT_LIST=['Followed my trading plan','No revenge trading','Journaled today','Managed risk properly','Waited for a confirmed setup'];"
+if old not in source:
+    raise SystemExit("Existing four-item Discipline checklist was not found")
+source = source.replace(old, new, 1)
+app.write_text(source)
+
+page = pathlib.Path("public/index.html")
+html = page.read_text()
+anchor = '<div id="habitList" style="margin-top:10px"></div>'
+motivation = anchor + '''
+  <div id="disciplineMotivation" style="margin-top:14px;padding:13px 14px;border:1px solid var(--line);border-radius:12px;background:rgba(34,197,94,.07)">
+    <div class="l">DAILY MOTIVATION</div>
+    <div style="font-size:13px;line-height:1.65;margin-top:6px">“You do not need to win every trade. Follow your plan, protect your capital and improve one decision at a time. Discipline today builds consistency tomorrow.”</div>
+  </div>'''
+if 'id="disciplineMotivation"' not in html:
+    if anchor not in html:
+        raise SystemExit("Existing Discipline habit list container was not found")
+    html = html.replace(anchor, motivation, 1)
+page.write_text(html)
+print("Updated the original Discipline checklist to five habits and added motivation in the same section.")
+PY
+
 # Fail safely if the public JavaScript is invalid or the admin controller was not included.
 
 node - <<'JS'
@@ -297,9 +325,7 @@ node --check public/js/feature-matrix.js
 node --check public/js/csv-import.js
 node --check public/js/csv-worker.js
 node --check public/js/journal-enhancements.js
-node --check public/js/discipline-notes.js
 grep -q 'src="/js/journal-enhancements.js' public/index.html || { echo "Notes templates script is missing"; exit 1; }
-grep -q 'src="/js/discipline-notes.js' public/index.html || { echo "Discipline checklist script is missing"; exit 1; }
 node repair/tests/csv-import.test.cjs
 grep -q 'src="/js/csv-import.js' public/index.html || { echo "CSV importer script is missing from the page"; exit 1; }
 test -f public/js/csv-worker.js || { echo "CSV parsing worker is missing"; exit 1; }
