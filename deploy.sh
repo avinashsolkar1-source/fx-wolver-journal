@@ -280,51 +280,44 @@ python3 - <<'PY'
 import pathlib, re
 js = r"""(function(){
   'use strict';
-  var finished = false, started = Date.now();
+  var revealed = false;
   function reveal(){
-    if(finished || !document.body) return;
-    var bodyText = (document.body.innerText || document.body.textContent || '').toLowerCase();
-    var stuck = /securing connection|security connection|connecting securely/.test(bodyText);
-    if (!stuck) {
-      // Keep checking while the startup splash is present; the wording may be
-      // rendered after the document has first become interactive.
-      if (Date.now() - started < 60000) return;
-      return;
-    }
-    finished = true;
-    var setup = document.getElementById('setupScreen');
+    if(revealed || !document.body) return;
     var auth = document.getElementById('authScreen');
+    if (!auth) return;
+    revealed = true;
+    var setup = document.getElementById('setupScreen');
     var app = document.getElementById('appRoot');
     if (setup) { setup.hidden = true; setup.style.setProperty('display','none','important'); }
     if (app) { app.hidden = true; app.style.setProperty('display','none','important'); }
-    if (auth) {
-      auth.hidden = false;
-      auth.style.setProperty('display','block','important');
-      auth.style.setProperty('visibility','visible','important');
-      auth.style.setProperty('opacity','1','important');
-      auth.style.setProperty('position','relative','important');
-      auth.style.setProperty('z-index','2147483000','important');
+    // Do not wait for any text, vendor bundle, Supabase request, or FXIntro callback.
+    for (var node = auth; node && node !== document.body; node = node.parentElement) {
+      node.hidden = false;
+      node.removeAttribute('hidden');
+      node.style.setProperty('visibility','visible','important');
+      if (node !== auth) node.style.setProperty('display','block','important');
     }
-    document.querySelectorAll('[id*="splash"],[class*="splash"],[id*="intro"],[class*="intro"]').forEach(function(el){
-      var label = (el.innerText || el.textContent || '').toLowerCase();
-      if (/securing connection|security connection|connecting securely/.test(label)) {
-        el.hidden = true;
-        el.style.setProperty('display','none','important');
-        el.style.setProperty('visibility','hidden','important');
-        el.style.setProperty('pointer-events','none','important');
-      }
-    });
+    auth.hidden = false;
+    auth.removeAttribute('hidden');
+    auth.style.setProperty('display','block','important');
+    auth.style.setProperty('visibility','visible','important');
+    auth.style.setProperty('opacity','1','important');
+    auth.style.setProperty('position','fixed','important');
+    auth.style.setProperty('inset','0','important');
+    auth.style.setProperty('overflow','auto','important');
+    auth.style.setProperty('z-index','2147483647','important');
+    try { if (window.FXIntro && typeof window.FXIntro.hideSplash === 'function') window.FXIntro.hideSplash(); } catch(e) {}
     var msg = document.getElementById('authMsg');
-    if (msg) {
+    if (msg && !window.supabaseClient) {
       msg.hidden = false;
-      msg.textContent = 'Secure startup did not finish. You can sign in again; your cloud journal data has not been deleted.';
+      msg.textContent = 'Secure sign-in service did not load. Check your connection and reload this page.';
     }
-    if (window.console) console.warn('[FXWOLVER] Startup rescue revealed the sign-in screen.');
-    if (window.clearInterval) window.clearInterval(timer);
+    if (window.console) console.warn('[FXWOLVER] Forced sign-in screen visible after startup delay.');
+    window.clearInterval(timer);
   }
-  var timer = window.setInterval(reveal, 500);
-  reveal();
-  window.addEventListener('load', reveal, { once:true });
+  var timer = window.setInterval(function(){ if (Date.now() - started >= 5000) reveal(); }, 500);
+  var started = Date.now();
+  window.addEventListener('load', function(){ if (Date.now() - started >= 5000) reveal(); });
 })();"""
 path = pathlib.Path("public/js/startup-rescue.js")
 path.write_text(js)
