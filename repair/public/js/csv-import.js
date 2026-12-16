@@ -192,7 +192,7 @@ function fillNewTradeForm(trade){
 let previewRenderToken=0;
 async function renderPreview(){
  const token=++previewRenderToken;
- previewRows=[];
+ previewRows=[];$('fxwCsvSave').disabled=true;
  for(let i=0;i<parsed.length;i+=5000){
   previewRows.push(...parsed.slice(i,i+5000).map(mappedRow).filter(x=>x.symbol));
   if(token!==previewRenderToken)return;
