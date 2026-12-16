@@ -350,6 +350,20 @@ node --check public/js/discipline-daily.js
 node --check public/js/discipline-elite.js
 node --check public/js/calendar-control-center.js
 node --check public/js/trading-life-studio.js
+# Enforce an English-only static interface. User-authored journal content remains unrestricted.
+python3 - <<'PY'
+import pathlib, re
+pattern = re.compile('[\\u0900-\\u097F]')
+found = []
+for path in list(pathlib.Path('public').rglob('*.html')) + list(pathlib.Path('public').rglob('*.js')):
+    for number, line in enumerate(path.read_text(errors='replace').splitlines(), 1):
+        if pattern.search(line): found.append(f'{path}:{number}: {line.strip()[:180]}')
+if found:
+    print('Non-English Devanagari text found in static interface assets:')
+    print('\\n'.join(found[:80]))
+    raise SystemExit('Translate these static interface strings before deployment.')
+print('English-only static interface check passed.')
+PY
 grep -q 'src="/js/journal-enhancements.js' public/index.html || { echo "Notes templates script is missing"; exit 1; }
 grep -q 'src="/js/discipline-daily.js' public/index.html || { echo "Daily Discipline script is missing"; exit 1; }
 grep -q 'src="/js/discipline-elite.js' public/index.html || { echo "Discipline Arena script is missing"; exit 1; }
