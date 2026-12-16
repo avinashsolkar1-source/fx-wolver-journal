@@ -16,7 +16,7 @@ function mount(){
  const card=grid.closest('.card');card.insertAdjacentElement('afterend',box);
  const months=()=>Array.from({length:12},(_,i)=>i);
  function current(){return new Date(calCursor.getFullYear(),calCursor.getMonth(),1);}
- function data(){return {t:trades.filter(x=>String(x.date||'').startsWith(current().toISOString().slice(0,7))),n:notes.filter(x=>String(x.date||'').startsWith(current().toISOString().slice(0,7)))};}
+ function data(){const d=current(),prefix=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');return {t:trades.filter(x=>String(x.date||'').startsWith(prefix)),n:notes.filter(x=>String(x.date||'').startsWith(prefix))};}
  function refresh(){
   const d=current(),y=d.getFullYear(),m=d.getMonth(),dt=data(),pnl=dt.t.reduce((s,t)=>s+(Number(t.pnl)||0),0);
   $('fxwCalYear').value=y;$('fxwCalMonth').value=m;$('fxwCalTrades').textContent=dt.t.length;$('fxwCalPnl').textContent=(pnl<0?'-':'')+'$'+fmt(Math.abs(pnl));$('fxwCalNotes').textContent=dt.n.length;
