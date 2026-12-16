@@ -295,43 +295,19 @@ path.write_text(source)
 print("Hardened analytics against invalid dates and prototype-like imported labels.")
 PY
 
-# Extend the existing Discipline habit checklist in place; do not create another tab or widget.
+# Extend the existing Discipline habit checklist in place; daily motivation is rendered by discipline-daily.js.
 python3 - <<'PY'
 import pathlib
 app = pathlib.Path("public/js/app.js")
 source = app.read_text()
 old = "const HABIT_LIST=['Followed my trading plan','No revenge trading','Journaled today','Managed risk properly'];"
 new = "const HABIT_LIST=['Followed my trading plan','No revenge trading','Journaled today','Managed risk properly','Waited for a confirmed setup'];"
-if old not in source:
-    raise SystemExit("Existing four-item Discipline checklist was not found")
-source = source.replace(old, new, 1)
-app.write_text(source)
-
-page = pathlib.Path("public/index.html")
-html = page.read_text()
-anchor = '<div id="habitList" style="margin-top:10px"></div>'
-motivation = anchor + '''
-  <div id="disciplineMotivation" style="margin-top:14px;padding:13px 14px;border:1px solid var(--line);border-radius:12px;background:rgba(34,197,94,.07)">
-    <div class="l">DAILY MOTIVATION</div>
-    <div style="font-size:13px;line-height:1.65;margin-top:6px">“You do not need to win every trade. Follow your plan, protect your capital and improve one decision at a time. Discipline today builds consistency tomorrow.”</div>
-  </div>'''
-if 'id="disciplineMotivation"' not in html:
-    if anchor not in html:
-        raise SystemExit("Existing Discipline habit list container was not found")
-    html = html.replace(anchor, motivation, 1)
-page.write_text(html)
-print("Updated the original Discipline checklist to five habits and added motivation in the same section.")
-
-# The daily quote is rendered by discipline-daily.js; remove the old fixed quote banner.
-python3 - <<'PY'
-import pathlib, re
-page = pathlib.Path("public/index.html")
-html = page.read_text()
-html, count = re.subn(r'\s*<div id="disciplineMotivation"[^>]*>.*?</div>\s*</div>', '', html, count=1, flags=re.S)
-if count:
-    page.write_text(html)
-    print("Removed the fixed motivation line; daily rotation is handled by the Discipline toolkit.")
-PY
+if old not in source and new not in source:
+    raise SystemExit("Existing Discipline checklist was not found")
+if old in source:
+    source = source.replace(old, new, 1)
+    app.write_text(source)
+print("Updated the original Discipline checklist to five habits.")
 PY
 
 # Fail safely if the public JavaScript is invalid or the admin controller was not included.
