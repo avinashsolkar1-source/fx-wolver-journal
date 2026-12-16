@@ -165,6 +165,18 @@ if [ ! -f "$SDK_FILE" ]; then
 fi
 cp "$SDK_FILE" public/js/supabase.js
 
+# Remove the render-blocking Google Fonts stylesheet from the critical startup path.
+# The UI has system-font fallbacks; a third-party font outage must not block login.
+python3 - <<'PY'
+import pathlib, re
+for path in pathlib.Path("public").rglob("*.html"):
+    source = path.read_text()
+    source = re.sub(r'<link[^>]+href="https://fonts\\.googleapis\\.com/css[^"]*"[^>]*>\\s*', '', source, flags=re.I)
+    source = re.sub(r'<link[^>]+rel="preconnect"[^>]+href="https://fonts\\.googleapis\\.com"[^>]*>\\s*', '', source, flags=re.I)
+    path.write_text(source)
+print("Removed external Google Fonts requests from the page startup path.")
+PY
+
 # Load the locally hosted Supabase SDK before config.js, api.js, and auth.js.
 while IFS= read -r -d '' html; do
   if grep -q 'src="/js/config.js"' "$html" && ! grep -q 'src="/js/supabase.js"' "$html"; then
@@ -367,6 +379,8 @@ for token in ("getElementById('authScreen')", "getElementById('splash')", "displ
         raise SystemExit("Startup rescue smoke check failed: missing " + token)
 if 'src="/js/startup-rescue.js' not in html:
     raise SystemExit("Startup rescue script is not referenced by index.html")
+if 'fonts.googleapis.com' in html:
+    raise SystemExit("External Google Fonts must not block the startup path")
 if 'src="/js/supabase.js"></script><script src="/js/config.js"' not in html:
     raise SystemExit("Locally hosted Supabase SDK must load before config.js")
 if "cdn.jsdelivr.net/npm/@supabase/supabase-js" in html:
