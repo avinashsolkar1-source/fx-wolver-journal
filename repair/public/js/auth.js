@@ -59,39 +59,47 @@
   }
   let appStarting = false;
   function showStartupError(user,error) {
-    show('appRoot');
-    let panel=$('fxwStartupError');
-    if(!panel){
-      panel=document.createElement('section');panel.id='fxwStartupError';
-      panel.style.cssText='position:relative;z-index:50;margin:18px auto;padding:18px;max-width:680px;border:1px solid #d97706;border-radius:14px;background:#1f2937;color:#fff;font:14px/1.55 system-ui,sans-serif';
-      const heading=document.createElement('strong');heading.textContent='Cloud journal is taking longer to load';
-      const detail=document.createElement('p');detail.id='fxwStartupErrorText';detail.style.cssText='margin:8px 0 14px;color:#e5e7eb';
-      const retry=document.createElement('button');retry.type='button';retry.textContent='Retry loading journal';retry.style.cssText='padding:10px 16px;border:0;border-radius:9px;background:#0284c7;color:white;font-weight:700;cursor:pointer';
-      retry.addEventListener('click',()=>enter(user,true));
-      panel.append(heading,detail,retry);$('appRoot')?.prepend(panel);
+    show('authScreen');
+    msg('Your sign-in was accepted, but your journal could not finish loading: '+errorText(error)+' Tap Retry to try again.','err');
+    let retry=$('fxwRetryStartup');
+    if(!retry){
+      retry=document.createElement('button');
+      retry.id='fxwRetryStartup';
+      retry.type='button';
+      retry.textContent='Retry loading journal';
+      retry.style.cssText='display:block;width:100%;box-sizing:border-box;margin-top:12px;padding:12px 16px;border:0;border-radius:10px;background:#0284c7;color:#fff;font-weight:700;cursor:pointer';
+      const target=$('authMsg');
+      if(target) target.insertAdjacentElement('afterend',retry);
     }
-    const detail=$('fxwStartupErrorText');if(detail)detail.textContent='Your sign-in session is being kept. '+errorText(error)+' You do not need to sign in again.';
+    retry.onclick=()=>enter(user,true);
   }
   async function enter(user,retry=false) {
     if(appStarting)return;
     appStarting=true;
+    const previousUid=localStorage.getItem('fxw_active_uid');
     localStorage.setItem('fxw_active_uid',user.id);
-    // Show the signed-in shell immediately; migration runs after startup.
-    show('appRoot');
+    // Keep the sign-in screen in front until both Supabase authentication and
+    // the cloud journal's own startup have completed successfully.
+    show('authScreen');
+    msg('Sign-in confirmed. Loading your journal…','info');
     try {
       const startup = Promise.resolve().then(()=>startApp({user}));
       const result = await Promise.race([
         startup,
-        new Promise((_,reject)=>setTimeout(()=>reject(new Error('Cloud journal connection timed out. Check your connection and retry.')),15000))
+        new Promise((_,reject)=>setTimeout(()=>reject(new Error('Cloud journal connection timed out. Check your connection and retry.')),20000))
       ]);
       if(result!=='ok')throw new Error('The cloud journal did not finish initializing.');
-      $('fxwStartupError')?.remove();
+      $('fxwRetryStartup')?.remove();
+      msg('');
+      show('appRoot');
       if(!retry) migrateLegacy(user.id).catch(e=>{
         console.error('Legacy journal migration failed:',e);
         toast('Some older local records could not sync yet. Your sign-in is active; retry cloud sync later.',true);
       });
     } catch(e) {
-      console.error(e);
+      console.error('[FXWOLVER] Authenticated session could not open journal:',e);
+      if(previousUid && previousUid!==user.id) localStorage.setItem('fxw_active_uid',previousUid);
+      else localStorage.removeItem('fxw_active_uid');
       showStartupError(user,e);
     } finally { appStarting=false; }
   }
