@@ -101,7 +101,7 @@ function mount(){
  if($('fxwCsvImport'))return;
  styles();
  const card=document.createElement('section');card.id='fxwCsvImport';
- card.innerHTML='<div class="fxw-ci-head"><div class="fxw-ci-icon">⇧</div><div><div class="fxw-ci-kicker">Trade data import</div><div class="fxw-ci-title">Import trades from CSV</div></div></div><p class="fxw-ci-sub">Upload an export from MetaTrader, TradingView, Binance or another broker. We will recognise trade direction, symbol, lot size, entry and exit prices, profit/loss, fees and dates where those columns exist. Review the preview, then import directly into your journal.</p><div class="fxw-ci-drop" id="fxwCsvDrop" role="button" tabindex="0" aria-label="Drop a broker CSV file here"><strong>⇩ Drop your broker CSV here</strong><small>Drag a .csv file from your PC, or choose a file below.<br>We will preview it automatically.</small></div><div class="fxw-ci-actions"><input id="fxwCsvFile" type="file" accept=".csv,text/csv,.txt,text/plain"><button id="fxwCsvPreview" type="button">Preview CSV</button><button id="fxwCsvSave" class="primary" type="button" disabled>Import trades</button></div><div id="fxwCsvMap" class="fxw-ci-map" hidden></div><progress id="fxwCsvProgress" max="100" value="0" hidden></progress><div id="fxwCsvStatus" class="fxw-ci-status" role="status" aria-live="polite">CSV import is available inside New Trade.</div><div id="fxwCsvTable"></div>';
+ card.innerHTML='<div class="fxw-ci-head"><div class="fxw-ci-icon">⇧</div><div><div class="fxw-ci-kicker">Trade data import</div><div class="fxw-ci-title">Import trades from CSV</div></div></div><p class="fxw-ci-sub">Upload an export from MetaTrader, TradingView, Binance or another broker. We will recognise trade direction, symbol, lot size, entry and exit prices, profit/loss, fees and dates where those columns exist. Review the preview, then import directly into your journal.</p><div class="fxw-ci-drop" id="fxwCsvDrop" role="button" tabindex="0" aria-label="Drop a broker CSV file here"><strong>⇩ Drop your broker CSV here</strong><small>Drag a .csv file from your PC, or choose a file below.<br>We will preview it automatically.</small></div><div class="fxw-ci-actions"><input id="fxwCsvFile" type="file" accept=".csv,text/csv,.txt,text/plain"><button id="fxwCsvPreview" type="button">Preview CSV</button><button id="fxwCsvSave" class="primary" type="button" disabled>Import trades</button><button id="fxwCsvCancel" type="button" hidden>Stop safely</button></div><div id="fxwCsvMap" class="fxw-ci-map" hidden></div><progress id="fxwCsvProgress" max="100" value="0" hidden></progress><div id="fxwCsvStatus" class="fxw-ci-status" role="status" aria-live="polite">CSV import is available inside New Trade.</div><div id="fxwCsvTable"></div>';
  const footer=form.querySelector('.fxw-trade-action-footer');
  if(footer)footer.insertAdjacentElement('beforebegin',card);
  else{const submit=form.querySelector('button[type="submit"],input[type="submit"]');if(submit)submit.insertAdjacentElement('beforebegin',card);else form.insertBefore(card,form.firstChild);}
@@ -114,7 +114,7 @@ function mount(){
  ['dragenter','dragover'].forEach(type=>drop.addEventListener(type,e=>{e.preventDefault();e.stopPropagation();card.classList.add('fxw-ci-drag');}));
  ['dragleave','dragend'].forEach(type=>drop.addEventListener(type,e=>{e.preventDefault();if(!drop.contains(e.relatedTarget))card.classList.remove('fxw-ci-drag');}));
  drop.addEventListener('drop',e=>{e.preventDefault();e.stopPropagation();card.classList.remove('fxw-ci-drag');acceptCsv([...(e.dataTransfer?.files||[])].find(file=>/\.(csv|txt)$/i.test(file.name)||file.type==='text/csv'||file.type==='text/plain'));});
- $('fxwCsvSave').addEventListener('click',save);
+ $('fxwCsvSave').addEventListener('click',save);$('fxwCsvCancel').addEventListener('click',()=>{cancelImport=true;$('fxwCsvCancel').disabled=true;setStatus('Stopping safely after the current trade is saved…');});
  const dlg=$('dlg');
  if(dlg&&!dlg.dataset.fxwImageDropUi){dlg.dataset.fxwImageDropUi='1';const hasImage=e=>[...(e.dataTransfer?.items||[])].some(x=>x.kind==='file'&&x.type?.startsWith('image/'))||[...(e.dataTransfer?.files||[])].some(x=>x.type?.startsWith('image/'));['dragenter','dragover'].forEach(type=>dlg.addEventListener(type,e=>{if(!hasImage(e))return;e.preventDefault();dlg.classList.add('fxw-image-drag-active');},true));dlg.addEventListener('dragleave',e=>{if(!dlg.contains(e.relatedTarget))dlg.classList.remove('fxw-image-drag-active');},true);dlg.addEventListener('drop',e=>{if(hasImage(e)){e.preventDefault();dlg.classList.remove('fxw-image-drag-active');}},true);}
  const copyBtn=[...form.querySelectorAll('button')].find(el=>/^copy\s+summary$/i.test(String(el.innerText||el.getAttribute('aria-label')||'').trim().replace(/\s+/g,' ')));
@@ -233,7 +233,7 @@ async function save(){
  const button=$('fxwCsvSave');if(!parsed||!activeFile||!parsed.rowCount)return;
  if(typeof DB==='undefined'||typeof DB.put!=='function'){setStatus('Journal storage is not ready. Please reload and try again.',true);return;}
  const uid=typeof activeUid==='function'?activeUid():(localStorage.getItem('fxw_active_uid')||'guest');
- button.disabled=true;$('fxwCsvPreview').disabled=true;cancelImport=false;const progress=$('fxwCsvProgress');progress.hidden=false;progress.value=0;setStatus('Preparing import…');
+ button.disabled=true;$('fxwCsvPreview').disabled=true;$('fxwCsvCancel').hidden=false;$('fxwCsvCancel').disabled=false;cancelImport=false;const progress=$('fxwCsvProgress');progress.hidden=false;progress.value=0;setStatus('Preparing import…');
  let saved=0,duplicates=0,failed=0;
  try{
   const existing=await DB.list('journal_trades',uid),seen=new Set(existing.map(signature));
@@ -252,7 +252,7 @@ async function save(){
   setStatus('Import complete: '+saved.toLocaleString()+' trades added. '+duplicates.toLocaleString()+' duplicates skipped.'+(failed?' '+failed.toLocaleString()+' rows skipped (missing symbol).':''));
   $('fxwCsvFile').value='';$('fxwCsvTable').innerHTML='';$('fxwCsvMap').hidden=true;parsed=null;activeFile=null;previewRows=[];previewSample=[];
  }catch(e){console.error(e);setStatus('Import stopped after '+saved.toLocaleString()+' saved trades: '+(e.message||'Could not save remaining rows.')+'. Your original CSV is still available; retrying will skip already-saved duplicates.',true);}
- finally{button.disabled=!parsed;$('fxwCsvPreview').disabled=false;if(!cancelImport&&parsed)$('fxwCsvProgress').hidden=true;}
+ finally{button.disabled=!parsed;$('fxwCsvPreview').disabled=false;$('fxwCsvCancel').hidden=true;$('fxwCsvCancel').disabled=false;if(!cancelImport&&parsed)$('fxwCsvProgress').hidden=true;}
 }
 function boot(){mount();const tabs=$('mainTabs');if(tabs)tabs.addEventListener('click',()=>setTimeout(()=>{if(!$('fxwCsvImport'))mount();},0));new MutationObserver(()=>{if($('fxwCsvImport'))return;mount();}).observe(document.body,{childList:true,subtree:true});}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});else boot();
