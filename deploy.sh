@@ -419,6 +419,25 @@ for html in pathlib.Path("public").rglob("*.html"):
         print(f"Updated cache-busting script URLs in {html}")
 PY
 
+# Give every local script a commit-specific URL. This is critical for the startup
+# rescue: reusing a fixed query string lets mobile browsers keep an obsolete
+# rescue script even after the Worker has been redeployed.
+python3 - <<'PY'
+import os, pathlib, re, time
+build = os.environ.get("GITHUB_SHA") or str(int(time.time()))
+for html in pathlib.Path("public").rglob("*.html"):
+    source = html.read_text()
+    source, count = re.subn(
+        r'(src="/js/[^"?]+\\.js)(?:\\?[^"]*)?"',
+        lambda match: match.group(1) + "?v=" + build + '"',
+        source,
+        flags=re.I,
+    )
+    if count:
+        html.write_text(source)
+        print(f"Applied build cache key {build} to {count} local scripts in {html}")
+PY
+
 # Fail safely if the public JavaScript is invalid or the admin controller was not included.
 node --check public/js/api.js
 node --check public/js/auth.js
