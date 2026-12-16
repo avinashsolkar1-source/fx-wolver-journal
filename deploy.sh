@@ -94,7 +94,8 @@ while IFS= read -r -d '' html; do
 import pathlib, re, sys
 path = pathlib.Path(sys.argv[1])
 text = path.read_text()
-updated, count = re.subn(r'</body\s*>', '<script src="/js/admin.js"></script>\n</body>', text, count=1, flags=re.I)
+updated, count = re.subn(r'</body\s*>', '<script src="/js/admin.js"></script>
+</body>', text, count=1, flags=re.I)
 if count != 1:
     raise SystemExit(f"Could not inject admin.js into {path}: closing body tag not found")
 path.write_text(updated)
@@ -106,7 +107,8 @@ PY
 import pathlib, re, sys
 path = pathlib.Path(sys.argv[1])
 text = path.read_text()
-updated, count = re.subn(r'<script src="/js/admin.js"></script>', '<script src="/js/admin.js"></script>\n<script src="/js/plans.js"></script>', text, count=1, flags=re.I)
+updated, count = re.subn(r'<script src="/js/admin.js"></script>', '<script src="/js/admin.js"></script>
+<script src="/js/plans.js"></script>', text, count=1, flags=re.I)
 if count != 1:
     raise SystemExit(f"Could not inject plans.js into {path}: admin.js tag not found")
 path.write_text(updated)
@@ -118,7 +120,8 @@ PY
 import pathlib, re, sys
 path = pathlib.Path(sys.argv[1])
 text = path.read_text()
-updated, count = re.subn(r'<script src="/js/plans.js"></script>', '<script src="/js/plans.js"></script>\n<script src="/js/target-chart.js"></script>', text, count=1, flags=re.I)
+updated, count = re.subn(r'<script src="/js/plans.js"></script>', '<script src="/js/plans.js"></script>
+<script src="/js/target-chart.js"></script>', text, count=1, flags=re.I)
 if count != 1:
     raise SystemExit(f"Could not inject target-chart.js into {path}: plans.js tag not found")
 path.write_text(updated)
@@ -153,7 +156,7 @@ PY
 import pathlib, re, sys
 path = pathlib.Path(sys.argv[1])
 text = path.read_text()
-updated, count = re.subn(r'(<script src="/js/csv-import.js[^"]*"></script>)', r'\\1' + chr(10) + '<script src="/js/screenshot-import.js?v=screenshot-ocr-20261216"></script>', text, count=1, flags=re.I)
+updated, count = re.subn(r'(<script src="/js/csv-import.js[^"]*"></script>)', r'\1' + chr(10) + '<script src="/js/screenshot-import.js?v=screenshot-ocr-20261216"></script>', text, count=1, flags=re.I)
 if count != 1:
     raise SystemExit(f"Could not inject screenshot-import.js into {path}: csv-import.js tag not found")
 path.write_text(updated)
@@ -170,7 +173,8 @@ for html in pathlib.Path("public").rglob("*.html"):
     for filename, version in (
         ("app.js", "weekly-report-en-20261213"),
         ("target-chart.js", "profile-target-position-fix-20261213"),
-        ("csv-import.js", "broker-csv-import-20261216"),\n        ("screenshot-import.js", "screenshot-ocr-20261216"),
+        ("csv-import.js", "broker-csv-import-20261216"),
+        ("screenshot-import.js", "screenshot-ocr-20261216"),
     ):
         pattern = rf'src="/js/{re.escape(filename)}(?:\?[^"]*)?"'
         text, count = re.subn(
@@ -192,7 +196,8 @@ node --check public/js/admin.js
 node --check public/js/plans.js
 node --check public/js/target-chart.js
 node --check public/js/feature-matrix.js
-node --check public/js/csv-import.js\nnode --check public/js/screenshot-import.js
+node --check public/js/csv-import.js
+node --check public/js/screenshot-import.js
 grep -q 'src="/js/admin.js"' public/index.html || {
   echo "Admin controller script was not added to public/index.html"
   exit 1
