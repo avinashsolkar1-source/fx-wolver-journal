@@ -324,7 +324,7 @@ python3 - <<'PY'
 import pathlib, re
 page = pathlib.Path("public/index.html")
 html = page.read_text()
-html, count = re.subn(r'\\s*<div id="disciplineMotivation"[^>]*>.*?</div>\\s*</div>', '', html, count=1, flags=re.S)
+html, count = re.subn(r'\s*<div id="disciplineMotivation"[^>]*>.*?</div>\s*</div>', '', html, count=1, flags=re.S)
 if count:
     page.write_text(html)
     print("Removed the fixed motivation line; daily rotation is handled by the Discipline toolkit.")
