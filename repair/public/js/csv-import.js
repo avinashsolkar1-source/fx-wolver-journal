@@ -273,7 +273,7 @@ function renderPreview(){
  $('fxwCsvTable').innerHTML='<div class="fxw-ci-status">Preview: '+(parsed?.rowCount||0).toLocaleString()+' rows (showing '+show.length+')</div><div style="overflow:auto"><table><thead><tr><th>Date</th><th>Symbol</th><th>Side</th><th>Qty</th><th>Entry</th><th>Exit</th><th>P&amp;L</th></tr></thead><tbody>'+show.map(x=>'<tr><td>'+esc(x.date||'—')+'</td><td>'+esc(x.symbol)+'</td><td>'+esc(x.side||'—')+'</td><td>'+esc(x.quantity??'—')+'</td><td>'+esc(x.entry??'—')+'</td><td>'+esc(x.exit??'—')+'</td><td>'+esc(x.pnl??'—')+'</td></tr>').join('')+'</tbody></table></div>';
  if(previewRows.length){const filled=fillNewTradeForm(previewRows[0]);const note=$('fxwCsvStatus');if(note)note.textContent='Preview ready: '+(parsed?.rowCount||0).toLocaleString()+' trades detected. '+(filled?'First trade details (including entry price and lot size) have been filled into the form. ':'')+'Import will save all CSV rows to your cloud journal automatically.';}
 }
-function signature(t){return [t.date,t.symbol,t.side,t.entry,t.exit,t.quantity,t.pnl].join('|').toLowerCase();}
+function signature(t){return [t.date,t.symbol,t.side,t.entry,t.exit,t.quantity,t.stopLoss,t.takeProfit,t.pnl].join('|').toLowerCase();}
 function stableImportId(t){const value=signature(t);let hash=2166136261;for(let i=0;i<value.length;i++){hash^=value.charCodeAt(i);hash=Math.imul(hash,16777619);}return 'csv_'+(hash>>>0).toString(36);}
 function formatBytes(bytes){return Math.round(bytes/1024).toLocaleString()+' KB';}
 async function save(){
