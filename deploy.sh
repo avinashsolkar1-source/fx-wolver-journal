@@ -19,7 +19,7 @@ fi
 sed -i 's/^name = "fxwolver-journal"$/name = "fx-wolver-journal"/' wrangler.toml
 
 # Apply the reviewed cloud-backed frontend over the local-only files in the archive.
-for file in api.js auth.js admin.js plans.js target-chart.js feature-matrix.js csv-import.js csv-worker.js journal-enhancements.js; do
+for file in api.js auth.js admin.js plans.js target-chart.js feature-matrix.js csv-import.js csv-worker.js journal-enhancements.js discipline-daily.js; do
   if [ ! -f "repair/public/js/$file" ]; then
     echo "Missing repair/public/js/$file"
     exit 1
@@ -217,6 +217,22 @@ path.write_text(text)
 PY
 done < <(find public -type f -name '*.html' -print0)
 
+# Load the daily motivation and five-part Discipline toolkit inside the existing Discipline section.
+while IFS= read -r -d '' html; do
+  if ! grep -q 'src="/js/discipline-daily.js' "$html"; then
+    python3 - "$html" <<'PY'
+import pathlib, re, sys
+path = pathlib.Path(sys.argv[1])
+text = path.read_text()
+tag = '<script src="/js/discipline-daily.js"></script>'
+updated, count = re.subn(r'</body\\s*>', tag + '\\n</body>', text, count=1, flags=re.I)
+if count != 1:
+    raise SystemExit(f"Could not safely inject discipline-daily.js into {path}")
+path.write_text(updated)
+PY
+  fi
+done < <(find public -type f -name '*.html' -print0)
+
 # Bust browser caches for the updated app and profile target UI scripts.
 python3 - <<'PY'
 import pathlib, re
@@ -325,6 +341,7 @@ node --check public/js/feature-matrix.js
 node --check public/js/csv-import.js
 node --check public/js/csv-worker.js
 node --check public/js/journal-enhancements.js
+node --check public/js/discipline-daily.js
 grep -q 'src="/js/journal-enhancements.js' public/index.html || { echo "Notes templates script is missing"; exit 1; }
 node repair/tests/csv-import.test.cjs
 grep -q 'src="/js/csv-import.js' public/index.html || { echo "CSV importer script is missing from the page"; exit 1; }
