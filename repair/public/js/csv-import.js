@@ -123,7 +123,7 @@ function mount(){
 let parsed=null,headers=[],mapped={},previewRows=[];
 function setStatus(s,bad){const el=$('fxwCsvStatus');if(el){el.textContent=s;el.style.color=bad?'#ef4444':'var(--muted)';}}
 let previewToken=0,activeFile=null,previewSample=[],cancelImport=false;
-function detectDelimiter(text){const first=(text.split(/\r?\n/).find(x=>x.trim())||'');return [',',';','\t'].map(d=>({d,n:(first.match(new RegExp(d==='\t'?'\\\\t':d===';'?';':',','g'))||[]).length})).sort((a,b)=>b.n-a.n)[0].d;}
+function detectDelimiter(text){const first=(text.split(/\r?\n/).find(x=>x.trim())||'');return [',',';','\t'].map(d=>({d,n:first.split(d).length-1})).sort((a,b)=>b.n-a.n)[0].d;}
 async function scanCSV(file,delimiter,onRow,onProgress){
  const decoder=new TextDecoder('utf-8');let row=[],cell='',quoted=false,skipLF=false,buffer='',offset=0;
  const emit=async()=>{if(row.some(v=>String(v).trim())){const result=onRow(row);if(result&&typeof result.then==='function')await result;}row=[];};
@@ -134,7 +134,7 @@ async function scanCSV(file,delimiter,onRow,onProgress){
   let i=0;
   while(i<buffer.length){
    const ch=buffer[i],next=buffer[i+1];
-   if(skipLF){skipLF=false;if(ch==='\\n'){i++;continue;}}
+   if(skipLF){skipLF=false;if(ch==='\n'){i++;continue;}}
    if(quoted){
     if(ch==='"'){
      if(i+1>=buffer.length&&offset<file.size)break;
@@ -143,7 +143,7 @@ async function scanCSV(file,delimiter,onRow,onProgress){
     }else cell+=ch;
    }else if(ch==='"')quoted=true;
    else if(ch===delimiter){row.push(cell);cell='';}
-   else if(ch==='\\r'||ch==='\\n'){row.push(cell);cell='';await emit();if(ch==='\\r')skipLF=true;}
+   else if(ch==='\r'||ch==='\n'){row.push(cell);cell='';await emit();if(ch==='\r')skipLF=true;}
    else cell+=ch;
    i++;
   }
@@ -153,14 +153,14 @@ async function scanCSV(file,delimiter,onRow,onProgress){
  buffer+=decoder.decode();
  for(let i=0;i<buffer.length;i++){
   const ch=buffer[i],next=buffer[i+1];
-  if(skipLF){skipLF=false;if(ch==='\\n')continue;}
+  if(skipLF){skipLF=false;if(ch==='\n')continue;}
   if(quoted){
    if(ch==='"'&&next==='"'){cell+='"';i++;}
    else if(ch==='"')quoted=false;
    else cell+=ch;
   }else if(ch==='"')quoted=true;
   else if(ch===delimiter){row.push(cell);cell='';}
-  else if(ch==='\\r'||ch==='\\n'){row.push(cell);cell='';await emit();if(ch==='\\r')skipLF=true;}
+  else if(ch==='\r'||ch==='\n'){row.push(cell);cell='';await emit();if(ch==='\r')skipLF=true;}
   else cell+=ch;
  }
  row.push(cell);await emit();
