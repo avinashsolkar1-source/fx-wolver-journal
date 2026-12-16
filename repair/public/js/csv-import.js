@@ -247,7 +247,7 @@ function renderPreview(){
  if(!previewRows.length)setStatus('Please map the Symbol / Instrument field above to continue.');
  const show=previewRows;
  $('fxwCsvTable').innerHTML='<div class="fxw-ci-status">Preview: '+(parsed?.rowCount||0).toLocaleString()+' rows (showing '+show.length+')</div><div style="overflow:auto"><table><thead><tr><th>Date</th><th>Symbol</th><th>Side</th><th>Qty</th><th>Entry</th><th>Exit</th><th>P&amp;L</th></tr></thead><tbody>'+show.map(x=>'<tr><td>'+esc(x.date||'—')+'</td><td>'+esc(x.symbol)+'</td><td>'+esc(x.side||'—')+'</td><td>'+esc(x.quantity??'—')+'</td><td>'+esc(x.entry??'—')+'</td><td>'+esc(x.exit??'—')+'</td><td>'+esc(x.pnl??'—')+'</td></tr>').join('')+'</tbody></table></div>';
- if(previewRows.length){const filled=fillNewTradeForm(previewRows[0]);const note=$('fxwCsvStatus');if(note)note.textContent='Preview ready: '+(parsed?.rowCount||0).toLocaleString()+' trades. First trade auto-filled '+filled+' matching fields.';}
+ if(previewRows.length){const note=$('fxwCsvStatus');if(note)note.textContent='Preview ready: '+(parsed?.rowCount||0).toLocaleString()+' trades detected. Import will save them to your cloud journal.';}
 }
 function signature(t){return [t.date,t.symbol,t.side,t.entry,t.exit,t.quantity,t.pnl].join('|').toLowerCase();}
 function stableImportId(t){const value=signature(t);let hash=2166136261;for(let i=0;i<value.length;i++){hash^=value.charCodeAt(i);hash=Math.imul(hash,16777619);}return 'csv_'+(hash>>>0).toString(36);}
@@ -258,19 +258,17 @@ async function save(){
  if(typeof DB==='undefined'||typeof DB.putMany!=='function'){setStatus('Batch journal storage is not ready. Please reload and try again.',true);return;}
  const uid=typeof activeUid==='function'?activeUid():(localStorage.getItem('fxw_active_uid')||'guest');
  button.disabled=true;$('fxwCsvPreview').disabled=true;$('fxwCsvCancel').hidden=false;$('fxwCsvCancel').disabled=false;cancelImport=false;const progress=$('fxwCsvProgress');progress.hidden=false;progress.value=0;setStatus('Preparing secure batch import…');
- let saved=0,duplicates=0,failed=0,scanned=0,batch=[];
+ let saved=0,duplicates=0,failed=0,scanned=0,batch=[],batchIds=new Set();
  const BATCH_SIZE=10;
- const flush=async()=>{if(!batch.length)return;const current=batch;batch=[];await DB.putMany('journal_trades',uid,current);saved+=current.length;};
+ const flush=async()=>{if(!batch.length)return;const current=batch;batch=[];batchIds.clear();await DB.putMany('journal_trades',uid,current);saved+=current.length;};
  try{
   // Avoid pulling the entire journal into memory before a CSV import.
-  const seen=new Set();
   let header=true,lastProgress=0;
   await scanCSV(activeFile,parsed.delimiter,row=>{
    if(cancelImport)return;
    if(header){header=false;return;}
    const t=mappedRow(row);scanned++;if(!t.symbol){failed++;return;}
-   const sig=signature(t);if(seen.has(sig)){duplicates++;return;}seen.add(sig);
-   const id=stableImportId(t);
+   const id=stableImportId(t);if(batchIds.has(id)){duplicates++;return;}batchIds.add(id);
    const record={...t,id,source:'csv_import',importedAt:new Date().toISOString(),status:'closed'};
    batch.push({id,data:record});
    if(batch.length>=BATCH_SIZE)return flush();
