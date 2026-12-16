@@ -35,6 +35,32 @@ const { chromium } = require('playwright');
     try { await page.waitForLoadState('domcontentloaded', { timeout: 15000 }); }
     catch (_) { domReady = false; }
     if (!domReady) {
+      const variants = [];
+      for (const variant of [
+        { name: 'javascript-disabled', js: false },
+        { name: 'intro.js', block: 'intro.js' },
+        { name: 'supabase.js', block: 'supabase.js' },
+        { name: 'config.js', block: 'config.js' },
+        { name: 'api.js', block: 'api.js' },
+        { name: 'app.js', block: 'app.js' },
+        { name: 'auth.js', block: 'auth.js' }
+      ]) {
+        const context = await browser.newContext({ javaScriptEnabled: variant.js !== false });
+        const probe = await context.newPage();
+        if (variant.block) {
+          await probe.route('**/js/' + variant.block, route =>
+            route.fulfill({ status: 200, contentType: 'application/javascript', body: '/* temporarily skipped for diagnosis */' })
+          );
+        }
+        let reached = false, probeError = null;
+        try {
+          await probe.goto('https://fx-wolver-journal.fxwolver.workers.dev/', { waitUntil: 'commit', timeout: 12000 });
+          await probe.waitForLoadState('domcontentloaded', { timeout: 5000 });
+          reached = true;
+        } catch (error) { probeError = error.message; }
+        variants.push({ variant: variant.name, domReady: reached, error: probeError });
+        await context.close();
+      }
       const diagnostic = await Promise.race([
         page.evaluate(() => ({
           readyState: document.readyState,
@@ -45,7 +71,7 @@ const { chromium } = require('playwright');
         })).catch(e => ({ evaluationError: e.message })),
         new Promise(resolve => setTimeout(() => resolve({ evaluationError: 'renderer did not answer diagnostics within 3s' }), 3000))
       ]);
-      throw new Error('DOM did not become ready after HTTP response: ' + JSON.stringify({ diagnostic, scriptRequests, scriptResponses, failedRequests, failedScripts, pageErrors }));
+      throw new Error('DOM did not become ready after HTTP response: ' + JSON.stringify({ diagnostic, variants, scriptRequests, scriptResponses, failedRequests, failedScripts, pageErrors }));
     }
 
     await page.waitForFunction(() => {
