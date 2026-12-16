@@ -228,6 +228,11 @@ const { chromium } = require('playwright');
     const journalHeading = await authPage.locator('#fxwStudioForm h3').textContent();
     if (journalHeading !== 'Create a new journal entry') throw new Error('Journal creation heading is incorrect: ' + journalHeading);
     if (!(await authPage.locator('#fxwStudioForm .fxw-studio-progress').count())) throw new Error('Journal completeness meter is missing.');
+    for (const selector of ['#fxwStudioDraftStatus','#fxwStudioForm button:has-text("Copy draft")','#fxwStudioForm button:has-text("Download draft (.md)")']) {
+      if (!(await authPage.locator(selector).count())) throw new Error('Missing journal productivity tool: '+selector);
+    }
+    const [draftDownload] = await Promise.all([authPage.waitForEvent('download'),authPage.locator('#fxwStudioForm button:has-text("Download draft (.md)")').click()]);
+    if (!draftDownload.suggestedFilename().endsWith('-draft.md')) throw new Error('Draft Markdown export filename is incorrect.');
     const profileCleanup = await authPage.evaluate(() => {
       const scope=document.createElement('section');scope.id='profileModal';
       scope.innerHTML='<h2>Profile</h2><section id="fxwCsvImport"><div class="fxw-ci-kicker">Trade data import</div><h3>Import trades from CSV</h3><div>⇩ Drop your broker CSV here</div><input id="profileCsvUpload" type="file" accept=".csv"></section><section class="card" id="legacyImportCard"><div>Trade data import</div><h3>Import trades from CSV</h3><div>⇩ Drop your broker CSV here</div><input id="legacyCardCsv" type="file" accept=".csv"></section><div class="full"><label>Import CSV trade history</label><input id="profileLegacyCsvUpload" type="file" accept=".csv"></div><div class="full"><label>Profile photo</label><input id="profilePhotoUpload" type="file" accept="image/*"></div>';
