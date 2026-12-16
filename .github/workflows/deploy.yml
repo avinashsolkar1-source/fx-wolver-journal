@@ -43,8 +43,9 @@ jobs:
             echo "Production HTML is still cacheable; refusing to pass startup verification."
             exit 1
           }
-          echo "$headers" | grep -Fqi "x-fxw-build-id: $GITHUB_SHA" || {
-            echo "Production HTML is not served by the latest deployed Worker build."
+          html="$(curl -fsS --max-time 20 "https://fx-wolver-journal.fxwolver.workers.dev/?v=$GITHUB_SHA")"
+          echo "$html" | grep -Fq "/js/trading-life-studio.js?v=$GITHUB_SHA" || {
+            echo "Production HTML does not reference the latest Trading & Life Studio asset build."
             exit 1
           }
           echo "$headers" | grep -Fqi "connect-src 'self' https://fcrecppoehnllmprnoxu.supabase.co" || {
