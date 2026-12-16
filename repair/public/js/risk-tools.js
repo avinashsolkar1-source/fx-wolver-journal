@@ -25,7 +25,7 @@ function styles(){
 `;document.head.appendChild(s);
 }
 function addTradeFields(){
- const form=$('form'),entry=$('fEntry'),rr=$('fRR');if(!form||!entry||!rr)return;
+ const form=$('form#form'),entry=$('fEntry'),rr=$('fRR');if(!form||!entry||!rr)return;
  if(!$('fStopLoss')){
   const wrap=document.createElement('div');wrap.innerHTML='<div><label for="fStopLoss">Stop Loss (SL)</label><input type="number" step="any" id="fStopLoss" placeholder="Planned stop price"></div><div><label for="fTakeProfit">Take Profit (TP)</label><input type="number" step="any" id="fTakeProfit" placeholder="Planned target price"></div>';
   const host=entry.closest('div');if(host&&host.parentElement){const sl=wrap.firstElementChild,tp=wrap.lastElementChild;host.insertAdjacentElement('afterend',sl);sl.insertAdjacentElement('afterend',tp);}
@@ -43,9 +43,11 @@ function addTradeFields(){
   $('fxwBEValue').textContent=valid?fmt(100/(1+ratio),1)+'%':'—';
   $('fxwRiskHint').textContent=valid?'Valid '+dir+' setup. R:R saved automatically as 1:'+fmt(ratio,2)+'.': 'For '+dir+', '+(dir==='Buy'?'SL must be below Entry and TP above Entry.':'SL must be above Entry and TP below Entry.');
   rr.value=valid?'1:'+fmt(ratio,2):'';
+  form.dataset.fxwRiskRatio=valid?rr.value:'';
  }
  ['fEntry','fStopLoss','fTakeProfit','fDir'].forEach(id=>$(id)?.addEventListener('input',calc));
  $('fDir')?.addEventListener('change',calc);
+ $('dlg')?.addEventListener('close',()=>{form.dataset.fxwRiskRatio='';});
  $('form')?.addEventListener('reset',()=>setTimeout(calc,0));
  calc();
 }
