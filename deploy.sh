@@ -142,7 +142,7 @@ PY
 import pathlib, re, sys
 path = pathlib.Path(sys.argv[1])
 text = path.read_text()
-updated, count = re.subn(r'<script src="/js/feature-matrix.js"></script>', '<script src="/js/feature-matrix.js"></script>' + chr(10) + '<script src="/js/csv-import.js?v=broker-csv-import-20261216"></script>', text, count=1, flags=re.I)
+updated, count = re.subn(r'<script src="/js/feature-matrix.js"></script>', '<script src="/js/feature-matrix.js"></script>' + chr(10) + '<script src="/js/csv-import.js?v=broker-csv-stream-20261216"></script>', text, count=1, flags=re.I)
 if count != 1:
     raise SystemExit(f"Could not inject csv-import.js into {path}: feature-matrix.js tag not found")
 path.write_text(updated)
@@ -160,8 +160,8 @@ for html in pathlib.Path("public").rglob("*.html"):
     for filename, version in (
         ("app.js", "weekly-report-en-20261213"),
         ("target-chart.js", "profile-target-position-fix-20261213"),
-        ("csv-import.js", "broker-csv-import-20261216"),
-        ("screenshot-import.js", "screenshot-ocr-20261216"),
+        ("csv-import.js", "broker-csv-stream-20261216"),
+        ("screenshot-import.js", "screenshot-ocr-stream-20261216"),
     ):
         pattern = rf'src="/js/{re.escape(filename)}(?:\?[^"]*)?"'
         text, count = re.subn(
