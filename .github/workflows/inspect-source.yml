@@ -116,6 +116,14 @@ jobs:
           grep -n -B 5 -A 5 -E "\\.push\\(" /tmp/fxw/public/js/*.js /tmp/fxw/public/index.html | head -1200 || true
           echo "=== ALL PUSH CALLS ==="
           grep -n -E "\\.push\\(" /tmp/fxw/public/js/*.js | head -300 || true
+          echo "=== STARTAPP REFERENCES FIXED STRING ==="
+          grep -R -n -F "startApp" /tmp/fxw/public /tmp/fxw/worker.js || true
+          echo "=== PUSH REFERENCES FIXED STRING ==="
+          grep -R -n -F ".push(" /tmp/fxw/public/js /tmp/fxw/public/index.html | head -400 || true
+          echo "=== END APP SOURCE ==="
+          tail -260 /tmp/fxw/public/js/app.js
+          echo "=== INLINE SCRIPT PUSH REFERENCES ==="
+          grep -n -F ".push(" /tmp/fxw/public/index.html | head -200 || true
           echo "=== APP TOP-LEVEL EXECUTION AND LOOP SEARCH ==="
           grep -n -E '^(while|for\s*\(|setInterval|setTimeout|render\(|startApp\(|Promise\.)|while\s*\(true\)' /tmp/fxw/public/js/app.js /tmp/fxw/public/js/intro.js || true
           echo "=== SUPABASE CONFIG AND API INITIALIZATION ==="
