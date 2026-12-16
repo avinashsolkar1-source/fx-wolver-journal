@@ -461,7 +461,7 @@ grep -q "takeProfit: document.getElementById('fTakeProfit')" public/js/app.js ||
 grep -q "Waited for high-quality setups" public/js/app.js || { echo "Ten-item discipline checklist is missing"; exit 1; }
 grep -q "type:document.getElementById('nType')" public/js/app.js || { echo "Journal note type is not persisted"; exit 1; }
 
-grep -q 'src="/js/admin.js"' public/index.html || {
+grep -Eq 'src="/js/admin[.]js([?"]|$)' public/index.html || {
   echo "Admin controller script was not added to public/index.html"
   exit 1
 }
