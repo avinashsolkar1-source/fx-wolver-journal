@@ -25,6 +25,13 @@ function cleanProfileCsvUploads(){
   const text=(panel.innerText||panel.textContent||'').replace(/\s+/g,' ').trim();
   if(/Trade data import/i.test(text)&&/Import trades from CSV/i.test(text)&&/Drop your broker CSV here/i.test(text))panel.remove();
  });
+ // Broker CSV pickers are removed by their accept type even if their wrapper is unusual.
+ document.querySelectorAll('input[accept*=".csv"],input[accept*="text/csv"]').forEach(input=>{
+  if(input.id==='fxwCsvFile'&&input.closest('#dlg'))return;
+  const wrapper=input.closest('.full,.form-group,.form-row,.field,label');
+  if(wrapper&&wrapper.parentElement)wrapper.remove();
+  input.remove();
+ });
  document.querySelectorAll('input[type="file"]').forEach(input=>{
   // Preserve only the dedicated New Trade CSV picker and image uploads.
   if(input.id==='fxwCsvFile'&&input.closest('#dlg'))return;
