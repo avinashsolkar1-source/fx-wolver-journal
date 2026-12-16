@@ -237,7 +237,7 @@ const { chromium } = require('playwright');
     });
     if (profileCleanup.csv || !profileCleanup.photo) throw new Error('Profile CSV cleanup removed the wrong file control: ' + JSON.stringify(profileCleanup));
     if (await authPage.locator('#fxwStudioForm input[type="file"]').count()) throw new Error('A file upload control must not appear in the journal writing form.');
-    const matrixFeatures = window.FXWFeatureMatrix?.get()?.features?.map(x=>x.key)||[];
+    const matrixFeatures = await authPage.evaluate(() => window.FXWFeatureMatrix?.get()?.features?.map(x=>x.key)||[]);
     for (const key of ['trading_life_studio','emotion_tracker','trading_evolution','life_progress_tracker','cloud_journal_sync','saved_journal_history','journal_markdown_export']) {
       if (!matrixFeatures.includes(key)) throw new Error('Membership comparison is missing feature: ' + key);
     }
