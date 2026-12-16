@@ -23,19 +23,26 @@
     const legacy=localStorage.getItem('fxw_legacy_uid');
     if(!legacy||legacy===uid||localStorage.getItem('fxw_migrated_'+uid)) return;
     const read=key=>{try{return JSON.parse(localStorage.getItem(key)||'null')}catch{return null}};
+    // Batch the one-time local-to-cloud migration. Sending one RPC per row
+    // kept the security splash spinning for large legacy journals.
     for(const table of ['journal_trades','journal_notes','journal_capsules']){
       const rows=read('fxw_'+legacy+'_'+table);
-      if(Array.isArray(rows)) for(const row of rows) if(row&&row.id!=null) await DB.put(table,uid,row.id,row);
+      if(Array.isArray(rows)){
+        const valid=rows.filter(row=>row&&row.id!=null);
+        if(valid.length) await DB.putMany(table,uid,valid);
+      }
     }
     const habits=read('fxw_'+legacy+'_habits');
-    if(habits&&typeof habits==='object') await pushEntry('habits:main',habits);
+    if(habits&&typeof habits==='object'&&!Array.isArray(habits)) await pushEntry('habits:main',habits);
     const profile=read('fxw_'+legacy+'_profile');
-    if(profile) await DB.saveProfile(uid,profile);
+    if(profile&&typeof profile==='object') await DB.saveProfile(uid,profile);
     const prefix='fxw_'+legacy+'_ai_';
+    const aiItems=[];
     for(let i=0;i<localStorage.length;i++){
       const key=localStorage.key(i);
-      if(key&&key.startsWith(prefix)) await DB.aiSet(uid,key.slice(prefix.length),read(key));
+      if(key&&key.startsWith(prefix)) aiItems.push({id:key.slice(prefix.length),data:read(key)});
     }
+    if(aiItems.length) await DB.putMany('ai',uid,aiItems);
     localStorage.setItem('fxw_migrated_'+uid,'1');
   }
   let appStarting = false;
