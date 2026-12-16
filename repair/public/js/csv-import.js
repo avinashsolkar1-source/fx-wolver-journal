@@ -91,6 +91,11 @@ function preview(){
    headers=rows[0].map((h,i)=>String(h||('Column '+(i+1))).trim());parsed=rows.slice(1).filter(r=>r.some(x=>String(x).trim()));
    mapped={};
    for(const key of Object.keys(aliases)){const ix=headers.findIndex(h=>aliases[key].includes(norm(h)));if(ix>=0)mapped[key]=String(ix);}
+   // Common MT4/MT5 exports repeat Time and Price for open/close columns.
+   const priceCols=headers.map((h,i)=>norm(h)==='price'?i:-1).filter(i=>i>=0);
+   if(priceCols.length>=2){if(mapped.entry==null)mapped.entry=String(priceCols[0]);if(mapped.exit==null)mapped.exit=String(priceCols[1]);}
+   const timeCols=headers.map((h,i)=>norm(h)==='time'?i:-1).filter(i=>i>=0);
+   if(timeCols.length>=2&&mapped.date==null)mapped.date=String(timeCols[0]);
    renderMapping();renderPreview();
    setStatus(parsed.length+' rows found. Check the column matching and preview, then import.');
   }catch(e){parsed=null;$('fxwCsvSave').disabled=true;setStatus(e.message||'Could not read this CSV.',true);}
@@ -111,12 +116,49 @@ function mappedRow(row){
  const quantity=num(get('quantity')),entry=num(get('entry')),exit=num(get('exit')),pnl=num(get('pnl'));
  return {date:dateValue(get('date')),symbol:get('symbol'),side,type:side,entry,entryPrice:entry,exit,exitPrice:exit,quantity,lotSize:quantity,lots:quantity,volume:quantity,pnl,profit:pnl,netPnl:pnl,commission:num(get('commission')),swap:num(get('swap')),notes:get('notes')};
 }
+function setFormField(field,value){
+ if(value==null||value==='')return false;
+ const form=findNewTradeForm();if(!form)return false;
+ const candidates={
+  symbol:['symbol','instrument','market','pair','ticker','asset'],
+  side:['side','direction','buy sell','trade type','type'],
+  entry:['entry','entry price','open price','price open'],
+  exit:['exit','exit price','close price','price close'],
+  quantity:['lot size','lots','lot','volume','quantity','qty','size'],
+  pnl:['profit','profit loss','pnl','p&l','net profit','result']
+ }[field]||[];
+ const normField=s=>String(s||'').toLowerCase().replace(/[_-]+/g,' ').replace(/[^a-z0-9 ]/g,' ').replace(/\\s+/g,' ').trim();
+ const nodes=[...form.querySelectorAll('input:not([type=file]):not([type=hidden]),select,textarea')];
+ const target=nodes.find(el=>{
+  const id=normField(el.id),name=normField(el.name),ph=normField(el.placeholder),aria=normField(el.getAttribute('aria-label'));
+  const label=el.id?form.querySelector('label[for="'+CSS.escape(el.id)+'"]'):el.closest('label');
+  const txt=normField(label?.textContent);
+  return candidates.some(k=>[id,name,ph,aria,txt].some(v=>v===k||v.includes(k)));
+ });
+ if(!target)return false;
+ let next=String(value);
+ if(field==='side'){const s=next.toLowerCase();next=/sell|short/.test(s)?'sell':/buy|long/.test(s)?'buy':next;}
+ target.value=next;
+ target.dispatchEvent(new Event('input',{bubbles:true}));
+ target.dispatchEvent(new Event('change',{bubbles:true}));
+ return true;
+}
+function fillNewTradeForm(trade){
+ const values={symbol:trade.symbol,side:trade.side,entry:trade.entry,exit:trade.exit,quantity:trade.quantity,pnl:trade.pnl};
+ let count=0;for(const [key,value] of Object.entries(values))if(setFormField(key,value))count++;
+ return count;
+}
 function renderPreview(){
  previewRows=parsed.map(mappedRow).filter(x=>x.symbol);
  $('fxwCsvSave').disabled=previewRows.length===0;
  if(!previewRows.length)setStatus('Please map the Symbol / Instrument field above to continue.');
  const show=previewRows.slice(0,8);
  $('fxwCsvTable').innerHTML='<div class="fxw-ci-status">Preview: '+previewRows.length+' usable rows (showing '+show.length+')</div><div style="overflow:auto"><table><thead><tr><th>Date</th><th>Symbol</th><th>Side</th><th>Qty</th><th>Entry</th><th>Exit</th><th>P&amp;L</th></tr></thead><tbody>'+show.map(x=>'<tr><td>'+esc(x.date||'—')+'</td><td>'+esc(x.symbol)+'</td><td>'+esc(x.side||'—')+'</td><td>'+esc(x.quantity??'—')+'</td><td>'+esc(x.entry??'—')+'</td><td>'+esc(x.exit??'—')+'</td><td>'+esc(x.pnl??'—')+'</td></tr>').join('')+'</tbody></table></div>';
+ if(previewRows.length){
+  const filled=fillNewTradeForm(previewRows[0]);
+  const note=$('fxwCsvStatus');
+  if(note)note.textContent='Preview: '+previewRows.length+' trades. First trade auto-filled '+filled+' matching New Trade fields. Use Import trades to save the full CSV directly to Journal.';
+ }
 }
 function signature(t){return [t.date,t.symbol,t.side,t.entry,t.exit,t.quantity,t.pnl].join('|').toLowerCase();}
 async function save(){
