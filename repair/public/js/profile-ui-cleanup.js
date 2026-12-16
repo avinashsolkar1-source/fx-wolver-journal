@@ -30,7 +30,7 @@ function cleanProfileCsvUploads(){
   if(input.closest('#dlg')||input.closest('#fxwStudioOverlay'))return;
   const meta=[input.id,input.name,input.accept,input.getAttribute('data-import'),input.getAttribute('aria-label'),input.title].join(' ').toLowerCase();
   const nearby=(input.parentElement?.textContent||'')+' '+(input.closest('label')?.textContent||'');
-  if(!/csv|spreadsheet|trade history|broker|import trades|text\/csv/.test(meta+' '+nearby))return;
+  if(!/csv|spreadsheet|trade history|broker|import trades/.test(meta+' '+nearby))return;
   const wrapper=input.closest('.full,.form-group,.form-row,.field,label')||input;
   if(wrapper!==input&&wrapper.parentElement)wrapper.remove();else input.remove();
  });
