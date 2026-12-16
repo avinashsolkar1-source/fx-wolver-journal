@@ -33,5 +33,10 @@ jobs:
         run: |
           npm install --no-save --no-audit --no-fund playwright
           npx playwright install --with-deps chromium
+      - name: Probe production Worker and static page endpoints
+        run: |
+          curl -fsS --max-time 20 https://fx-wolver-journal.fxwolver.workers.dev/health
+          echo
+          curl -fsSI --max-time 20 https://fx-wolver-journal.fxwolver.workers.dev/
       - name: Verify production login screen in a real browser
         run: node repair/tests/startup.e2e.cjs
