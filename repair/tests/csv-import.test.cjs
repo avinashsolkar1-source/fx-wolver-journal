@@ -45,7 +45,7 @@ async function parse(bytes, delimiter, encoding='utf-8') {
   assert.deepEqual(rowsBoundary[2], ['GBPUSD', 'ok', 'done']);
 
   assert.equal(detectDelimiter('A;B;C\n1;2;3'), ';');
-  assert.equal(detectDelimiter('A\\tB\\tC\n1\\t2\\t3'), '\\t');
+  assert.equal(detectDelimiter('A\tB\tC\n1\t2\t3'), '\t');
 
   console.log('CSV importer tests passed: quoted fields, escaped quotes, multiline cells, CRLF, UTF-16LE, and 128 KB chunk boundary.');
 })().catch(error => { console.error(error); process.exitCode = 1; });
