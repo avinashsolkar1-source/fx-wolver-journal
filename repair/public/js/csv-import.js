@@ -1,0 +1,123 @@
+/* FX WOLVER Journal: broker-agnostic CSV trade importer. */
+(function(){
+'use strict';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const aliases={
+ date:['date','time','datetime','open time','close time','timestamp','created at','execution time','deal time','trade time'],
+ symbol:['symbol','instrument','market','pair','ticker','asset','contract'],
+ side:['side','type','direction','action','trade type','buy/sell','order type'],
+ entry:['entry','entry price','open price','price open','average entry price','avg entry price','open'],
+ exit:['exit','exit price','close price','price close','average exit price','avg exit price','close'],
+ quantity:['quantity','qty','volume','lots','size','amount','filled','filled amount'],
+ pnl:['pnl','p&l','profit','net profit','realized pnl','realized p&l','closed pnl','profit/loss','net pnl','result'],
+ commission:['commission','fee','fees','trading fee'],
+ swap:['swap','funding','funding fee'],
+ notes:['comment','notes','memo','description','strategy']
+};
+function norm(s){return String(s||'').replace(/^\uFEFF/,'').trim().toLowerCase().replace(/[_-]+/g,' ').replace(/\s+/g,' ');}
+function parseCSV(text,delimiter){
+ const rows=[];let row=[],cell='',quoted=false;
+ for(let i=0;i<text.length;i++){const c=text[i];
+  if(quoted){if(c==='"'&&text[i+1]==='"'){cell+='"';i++;}else if(c==='"')quoted=false;else cell+=c;}
+  else if(c==='"')quoted=true;
+  else if(c===delimiter){row.push(cell);cell='';}
+  else if(c==='\n'||c==='\r'){if(c==='\r'&&text[i+1]==='\n')i++;row.push(cell);cell='';if(row.some(v=>String(v).trim()))rows.push(row);row=[];}
+  else cell+=c;
+ }
+ row.push(cell);if(row.some(v=>String(v).trim()))rows.push(row);
+ return rows;
+}
+function detectDelimiter(text){const first=(text.split(/\r?\n/).find(x=>x.trim())||'');return [',',';','\t'].map(d=>({d,n:(first.match(new RegExp(d==='\t'?'\\t':d===';'?';':',','g'))||[]).length})).sort((a,b)=>b.n-a.n)[0].d;}
+function num(v){if(v==null)return null;let s=String(v).trim().replace(/[,$€£₹\s]/g,'');if(!s||s==='-'||s==='—')return null;const par=/^\(.*\)$/.test(s);s=s.replace(/[()]/g,'');const n=Number(s);return Number.isFinite(n)?(par?-n:n):null;}
+function dateValue(v){if(!v)return '';const s=String(v).trim();if(/^\d{4}[-/]\d{1,2}[-/]\d{1,2}/.test(s))return s.replace(' ','T');const d=new Date(s);return Number.isNaN(d.getTime())?s:d.toISOString();}
+function findView(){
+ const tabs=$('mainTabs');let view=null;
+ if(tabs){const b=[...tabs.querySelectorAll('button[data-tab]')].find(x=>/trade|journal/i.test((x.dataset.tab||'')+' '+x.textContent));if(b)view=$('v-'+b.dataset.tab);}
+ if(view)return view;
+ return $('v-trades')||$('v-journal')||$('v-trade')||null;
+}
+function styles(){if($('fxwCsvStyles'))return;const s=document.createElement('style');s.id='fxwCsvStyles';s.textContent=`
+#fxwCsvImport{margin:0 0 14px;padding:16px;border:1px solid var(--line);border-radius:14px;background:var(--panel);font:inherit}
+#fxwCsvImport .fxw-ci-title{font-size:15px;font-weight:800;margin:0 0 5px}
+#fxwCsvImport .fxw-ci-sub{font-size:12px;color:var(--muted);line-height:1.5;margin:0 0 13px}
+#fxwCsvImport .fxw-ci-actions{display:flex;gap:9px;flex-wrap:wrap;align-items:center}
+#fxwCsvImport button,#fxwCsvImport .fxw-ci-file{border:1px solid var(--line);border-radius:9px;padding:9px 13px;font:600 12px inherit;cursor:pointer}
+#fxwCsvImport button.primary{background:var(--blue);color:white;border-color:var(--blue)}
+#fxwCsvImport input[type=file]{max-width:100%;font-size:12px}
+#fxwCsvImport .fxw-ci-status{font-size:12px;color:var(--muted);margin-top:10px}
+#fxwCsvImport table{width:100%;border-collapse:collapse;font-size:11px;margin-top:10px}
+#fxwCsvImport th,#fxwCsvImport td{padding:7px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+#fxwCsvImport .fxw-ci-map{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:9px;margin:12px 0}
+#fxwCsvImport .fxw-ci-map label{font-size:11px;color:var(--muted);display:grid;gap:4px}
+#fxwCsvImport .fxw-ci-map select{width:100%;min-width:0;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text)}
+`;document.head.appendChild(s);}
+function mount(){
+ const view=findView();if(!view||$('fxwCsvImport'))return;
+ styles();
+ const card=document.createElement('section');card.id='fxwCsvImport';
+ card.innerHTML='<div class="fxw-ci-title">Import trades from CSV</div><p class="fxw-ci-sub">Upload exports from MetaTrader, TradingView, Binance or another broker. We detect common columns automatically and let you match columns before importing.</p><div class="fxw-ci-actions"><input id="fxwCsvFile" type="file" accept=".csv,text/csv,.txt,text/plain"><button id="fxwCsvPreview" type="button">Preview CSV</button><button id="fxwCsvSave" class="primary" type="button" disabled>Import trades</button></div><div id="fxwCsvMap" class="fxw-ci-map" hidden></div><div id="fxwCsvStatus" class="fxw-ci-status" role="status">Your original journal data will not be overwritten.</div><div id="fxwCsvTable"></div>';
+ const anchor=view.querySelector('form,.toolbar,.stats,h1,h2,h3')||view.firstElementChild;
+ if(anchor)anchor.insertAdjacentElement('beforebegin',card);else view.insertBefore(card,view.firstChild);
+ $('fxwCsvPreview').addEventListener('click',preview);
+ $('fxwCsvSave').addEventListener('click',save);
+}
+let parsed=null,headers=[],mapped={},previewRows=[];
+function setStatus(s,bad){const el=$('fxwCsvStatus');if(el){el.textContent=s;el.style.color=bad?'#ef4444':'var(--muted)';}}
+function preview(){
+ const file=$('fxwCsvFile').files[0];if(!file){setStatus('Please choose a CSV file first.',true);return;}
+ const reader=new FileReader();
+ reader.onload=()=>{
+  try{
+   const raw=String(reader.result||'').replace(/^\uFEFF/,'');const rows=parseCSV(raw,detectDelimiter(raw));
+   if(rows.length<2)throw Error('CSV must contain a header row and at least one trade row.');
+   headers=rows[0].map((h,i)=>String(h||('Column '+(i+1))).trim());parsed=rows.slice(1).filter(r=>r.some(x=>String(x).trim()));
+   mapped={};
+   for(const key of Object.keys(aliases)){const ix=headers.findIndex(h=>aliases[key].includes(norm(h)));if(ix>=0)mapped[key]=String(ix);}
+   if(!mapped.symbol)throw Error('Could not identify the Symbol / Instrument column. Please use a broker trade-history CSV with a symbol column.');
+   renderMapping();renderPreview();$('fxwCsvSave').disabled=false;
+   setStatus(parsed.length+' rows found. Check the column matching and preview, then import.');
+  }catch(e){parsed=null;$('fxwCsvSave').disabled=true;setStatus(e.message||'Could not read this CSV.',true);}
+ };
+ reader.onerror=()=>setStatus('Could not read the selected file.',true);
+ reader.readAsText(file);
+}
+function renderMapping(){
+ const box=$('fxwCsvMap');box.hidden=false;
+ const fields=[['date','Date / time'],['symbol','Symbol'],['side','Buy / sell'],['entry','Entry price'],['exit','Exit price'],['quantity','Volume / quantity'],['pnl','Profit / loss'],['commission','Commission / fee'],['swap','Swap / funding'],['notes','Comment']];
+ box.innerHTML=fields.map(([k,label])=>'<label>'+label+'<select data-fxw-map="'+k+'"><option value="">Not mapped</option>'+headers.map((h,i)=>'<option value="'+i+'" '+(mapped[k]===String(i)?'selected':'')+'>'+esc(h)+'</option>').join('')+'</select></label>').join('');
+ box.querySelectorAll('select').forEach(el=>el.addEventListener('change',()=>{mapped[el.dataset.fxwMap]=el.value;renderPreview();}));
+}
+function mappedRow(row){
+ const get=k=>mapped[k]==null||mapped[k]===''?'':String(row[Number(mapped[k])]??'').trim();
+ return {date:dateValue(get('date')),symbol:get('symbol'),side:get('side').toLowerCase(),entry:num(get('entry')),exit:num(get('exit')),quantity:num(get('quantity')),pnl:num(get('pnl')),commission:num(get('commission')),swap:num(get('swap')),notes:get('notes')};
+}
+function renderPreview(){
+ previewRows=parsed.map(mappedRow).filter(x=>x.symbol);
+ const show=previewRows.slice(0,8);
+ $('fxwCsvTable').innerHTML='<div class="fxw-ci-status">Preview: '+previewRows.length+' usable rows (showing '+show.length+')</div><div style="overflow:auto"><table><thead><tr><th>Date</th><th>Symbol</th><th>Side</th><th>Qty</th><th>Entry</th><th>Exit</th><th>P&amp;L</th></tr></thead><tbody>'+show.map(x=>'<tr><td>'+esc(x.date||'—')+'</td><td>'+esc(x.symbol)+'</td><td>'+esc(x.side||'—')+'</td><td>'+esc(x.quantity??'—')+'</td><td>'+esc(x.entry??'—')+'</td><td>'+esc(x.exit??'—')+'</td><td>'+esc(x.pnl??'—')+'</td></tr>').join('')+'</tbody></table></div>';
+}
+function signature(t){return [t.date,t.symbol,t.side,t.entry,t.exit,t.quantity,t.pnl].join('|').toLowerCase();}
+async function save(){
+ const button=$('fxwCsvSave');if(!parsed||!previewRows.length)return;
+ if(typeof DB==='undefined'||typeof DB.put!=='function'){setStatus('Journal storage is not ready. Please reload and try again.',true);return;}
+ const uid=typeof activeUid==='function'?activeUid():(localStorage.getItem('fxw_active_uid')||'guest');
+ button.disabled=true;setStatus('Importing trades…');
+ try{
+  const existing=await DB.list('journal_trades',uid),seen=new Set(existing.map(signature));
+  const fresh=previewRows.filter(t=>{const sig=signature(t);if(seen.has(sig))return false;seen.add(sig);return true;});
+  for(let i=0;i<fresh.length;i++){
+   const t=fresh[i],id='csv_'+Date.now().toString(36)+'_'+i.toString(36)+'_'+Math.random().toString(36).slice(2,7);
+   const record={...t,id,source:'csv_import',importedAt:new Date().toISOString()};
+   await DB.put('journal_trades',uid,id,record);
+   try{if(typeof trades!=='undefined'&&Array.isArray(trades))trades.push(record);}catch(_){}
+  }
+  if(typeof render==='function')render();
+  setStatus('Import complete: '+fresh.length+' new trades added. '+(previewRows.length-fresh.length)+' duplicates skipped.');
+  $('fxwCsvFile').value='';$('fxwCsvSave').disabled=true;$('fxwCsvTable').innerHTML='';$('fxwCsvMap').hidden=true;parsed=null;previewRows=[];
+ }catch(e){console.error(e);setStatus('Import stopped: '+(e.message||'Could not save trades.'),true);}
+ finally{button.disabled=!parsed;}
+}
+function boot(){mount();const tabs=$('mainTabs');if(tabs)tabs.addEventListener('click',()=>setTimeout(mount,0));new MutationObserver(()=>{if(!$('fxwCsvImport'))mount();}).observe(document.body,{childList:true,subtree:true});}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});else boot();
+})();
