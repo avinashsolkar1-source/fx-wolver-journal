@@ -349,6 +349,7 @@ node --check public/js/journal-enhancements.js
 node --check public/js/discipline-daily.js
 node --check public/js/discipline-elite.js
 node --check public/js/calendar-control-center.js
+node --check public/js/trading-life-studio.js
 grep -q 'src="/js/journal-enhancements.js' public/index.html || { echo "Notes templates script is missing"; exit 1; }
 grep -q 'src="/js/discipline-daily.js' public/index.html || { echo "Daily Discipline script is missing"; exit 1; }
 grep -q 'src="/js/discipline-elite.js' public/index.html || { echo "Discipline Arena script is missing"; exit 1; }
