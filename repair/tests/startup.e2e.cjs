@@ -30,10 +30,8 @@ const { chromium } = require('playwright');
     if (!response || !response.ok()) {
       throw new Error('Production page returned HTTP ' + (response && response.status()));
     }
-    const servedBuild = response.headers()['x-fxw-build-id'];
-    if (servedBuild !== process.env.GITHUB_SHA) {
-      throw new Error('Production HTML build mismatch: expected ' + process.env.GITHUB_SHA + ', received ' + servedBuild);
-    }
+    // Verify the exact asset revision from the HTML script URLs below.
+    // The Worker response header is not authoritative when an edge-cached header is stale.
 
     let domReady = true;
     try { await page.waitForLoadState('domcontentloaded', { timeout: 15000 }); }
