@@ -21,7 +21,7 @@ const supabaseClient = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABA
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
 });
 function activeUid() { return localStorage.getItem('fxw_active_uid') || 'guest'; }
-const _lastWrite = new Map();
+let _lastWriteClock = 0;
 async function pullEntries() {
   const { data, error } = await supabaseClient.rpc('fxw_journal_pull');
   if (error) throw error;
@@ -31,8 +31,9 @@ async function pushEntries(entries) {
   const now = Date.now();
   const payload = entries.map(entry => {
     const clientId = String(entry.client_id);
-    const u = Math.max(now, (_lastWrite.get(clientId) || 0) + 1);
-    _lastWrite.set(clientId, u);
+    // A single monotonic clock avoids retaining one Map entry per imported trade.
+    const u = Math.max(now, _lastWriteClock + 1);
+    _lastWriteClock = u;
     return { client_id: clientId, data: entry.data ?? {}, deleted: entry.deleted === true, u };
   });
   const { error } = await supabaseClient.rpc('fxw_journal_push', { p_entries: payload });
@@ -84,8 +85,9 @@ const DB = {
     if (!Array.isArray(items) || !items.length) return;
     // One server RPC for a small group of journal rows instead of a full journal
     // pull + network round-trip for every imported trade.
-    for (let offset = 0; offset < items.length; offset += 25) {
-      const group = items.slice(offset, offset + 25);
+    // fxw_journal_push validates and accepts up to 200 entries per RPC call.
+    for (let offset = 0; offset < items.length; offset += 200) {
+      const group = items.slice(offset, offset + 200);
       await pushEntries(group.map(item => ({
         client_id: table + ':' + String(item.id),
         data: { ...(item.data || {}), id: String(item.id) },
