@@ -124,28 +124,46 @@ let parsed=null,headers=[],mapped={},previewRows=[];
 function setStatus(s,bad){const el=$('fxwCsvStatus');if(el){el.textContent=s;el.style.color=bad?'#ef4444':'var(--muted)';}}
 let previewToken=0,activeFile=null,previewSample=[],cancelImport=false;
 function detectDelimiter(text){const first=(text.split(/\r?\n/).find(x=>x.trim())||'');return [',',';','\t'].map(d=>({d,n:(first.match(new RegExp(d==='\t'?'\\\\t':d===';'?';':',','g'))||[]).length})).sort((a,b)=>b.n-a.n)[0].d;}
-async function* streamCSVRows(file,delimiter,onProgress){
+async function scanCSV(file,delimiter,onRow,onProgress){
  const decoder=new TextDecoder('utf-8');let row=[],cell='',quoted=false,skipLF=false,buffer='',offset=0;
- const consume=function*(ch,next){
-  if(skipLF){skipLF=false;if(ch==='\n')return;}
-  if(quoted){if(ch==='"'&&next==='"'){cell+='"';return 'skip';}else if(ch==='"')quoted=false;else cell+=ch;}
-  else if(ch==='"')quoted=true;
-  else if(ch===delimiter){row.push(cell);cell='';}
-  else if(ch==='\r'||ch==='\n'){row.push(cell);cell='';if(row.some(v=>String(v).trim()))yield row;row=[];if(ch==='\r')skipLF=true;}
-  else cell+=ch;
- };
+ const emit=async()=>{if(row.some(v=>String(v).trim())){const result=onRow(row);if(result&&typeof result.then==='function')await result;}row=[];};
  while(offset<file.size){
   const chunk=await file.slice(offset,Math.min(offset+128*1024,file.size)).arrayBuffer();offset+=chunk.byteLength;
   buffer+=decoder.decode(chunk,{stream:offset<file.size});
   if(onProgress)onProgress(offset,file.size);
-  let i=0,limit=buffer.length;
-  if(offset<file.size&&quoted&&buffer.endsWith('"'))limit--;
-  for(;i<limit;i++){const result=yield* consume(buffer[i],buffer[i+1]);if(result==='skip')i++;}
+  let i=0;
+  while(i<buffer.length){
+   const ch=buffer[i],next=buffer[i+1];
+   if(skipLF){skipLF=false;if(ch==='\\n'){i++;continue;}}
+   if(quoted){
+    if(ch==='"'){
+     if(i+1>=buffer.length&&offset<file.size)break;
+     if(next==='"'){cell+='"';i+=2;continue;}
+     quoted=false;
+    }else cell+=ch;
+   }else if(ch==='"')quoted=true;
+   else if(ch===delimiter){row.push(cell);cell='';}
+   else if(ch==='\\r'||ch==='\\n'){row.push(cell);cell='';await emit();if(ch==='\\r')skipLF=true;}
+   else cell+=ch;
+   i++;
+  }
   buffer=buffer.slice(i);
   await new Promise(resolve=>setTimeout(resolve,0));
  }
- for(let i=0;i<buffer.length;i++){const result=yield* consume(buffer[i],buffer[i+1]);if(result==='skip')i++;}
- row.push(cell);if(row.some(v=>String(v).trim()))yield row;
+ buffer+=decoder.decode();
+ for(let i=0;i<buffer.length;i++){
+  const ch=buffer[i],next=buffer[i+1];
+  if(skipLF){skipLF=false;if(ch==='\\n')continue;}
+  if(quoted){
+   if(ch==='"'&&next==='"'){cell+='"';i++;}
+   else if(ch==='"')quoted=false;
+   else cell+=ch;
+  }else if(ch==='"')quoted=true;
+  else if(ch===delimiter){row.push(cell);cell='';}
+  else if(ch==='\\r'||ch==='\\n'){row.push(cell);cell='';await emit();if(ch==='\\r')skipLF=true;}
+  else cell+=ch;
+ }
+ row.push(cell);await emit();
 }
 async function preview(){
  const token=++previewToken,file=$('fxwCsvFile').files[0];if(!file){setStatus('Please choose a CSV file first.',true);return;}
@@ -157,7 +175,7 @@ async function preview(){
  try{
   const head=await file.slice(0,65536).text();if(token!==previewToken)return;
   const delimiter=detectDelimiter(head);let count=0,headerSeen=false,lastProgress=0;
-  for await(const row of streamCSVRows(file,delimiter,(bytes,total)=>{if(bytes-lastProgress>=128*1024||bytes===total){lastProgress=bytes;const pct=Math.round(bytes/Math.max(1,total)*100);setStatus('Reading CSV… '+formatBytes(bytes)+' / '+formatBytes(total)+' ('+pct+'%) · '+count.toLocaleString()+' rows found');}})){
+  await scanCSV(file,delimiter,row=>{
    if(token!==previewToken)return;
    if(!headerSeen){headers=row.map((h,i)=>String(h||('Column '+(i+1))).trim());headerSeen=true;
     mapped={};for(const key of Object.keys(aliases)){const ix=headers.findIndex(h=>aliases[key].includes(norm(h)));if(ix>=0)mapped[key]=String(ix);}
@@ -165,13 +183,12 @@ async function preview(){
     if(priceCols.length>=2){if(mapped.entry==null)mapped.entry=String(priceCols[0]);if(mapped.exit==null)mapped.exit=String(priceCols[1]);}
     const timeCols=headers.map((h,i)=>norm(h)==='time'?i:-1).filter(i=>i>=0);
     if(timeCols.length>=2&&mapped.date==null)mapped.date=String(timeCols[0]);
-    continue;
+    return;
    }
-   if(!row.some(x=>String(x).trim()))continue;
    count++;if(previewSample.length<8)previewSample.push(row);
-   if(count%5000===0){setStatus('Scanning CSV… '+count.toLocaleString()+' rows checked.');await new Promise(resolve=>setTimeout(resolve,0));}
-  }
-  if(token!==previewToken)return;
+   if(count%5000===0)setStatus('Scanning CSV… '+count.toLocaleString()+' rows checked.');
+  },(bytes,total)=>{if(bytes-lastProgress>=128*1024||bytes===total){lastProgress=bytes;const pct=Math.round(bytes/Math.max(1,total)*100);setStatus('Reading CSV… '+formatBytes(bytes)+' / '+formatBytes(total)+' ('+pct+'%) · '+count.toLocaleString()+' rows found');}});
+
   if(!headerSeen||!count)throw Error('CSV must contain a header row and at least one trade row.');
   parsed={file,delimiter,rowCount:count};renderMapping();renderPreview();
   setStatus(count.toLocaleString()+' rows scanned without loading the full file into memory. Review mapping, then import.');
@@ -247,18 +264,18 @@ async function save(){
   // Avoid pulling the entire journal into memory before a CSV import.
   const seen=new Set();
   let header=true,lastProgress=0;
-  for await(const row of streamCSVRows(activeFile,parsed.delimiter,(bytes,total)=>{if(bytes-lastProgress>=128*1024||bytes===total){lastProgress=bytes;const pct=Math.round(bytes/Math.max(1,total)*100);progress.value=pct;setStatus('Importing… '+formatBytes(bytes)+' / '+formatBytes(total)+' ('+pct+'%) · '+scanned.toLocaleString()+' rows scanned · '+saved.toLocaleString()+' saved');}})){
-   if(cancelImport)break;
-   if(header){header=false;continue;}
-   if(!row.some(x=>String(x).trim()))continue;
-   const t=mappedRow(row);scanned++;if(!t.symbol){failed++;continue;}
-   const sig=signature(t);if(seen.has(sig)){duplicates++;continue;}seen.add(sig);
+  await scanCSV(activeFile,parsed.delimiter,async row=>{
+   if(cancelImport)return;
+   if(header){header=false;return;}
+   const t=mappedRow(row);scanned++;if(!t.symbol){failed++;return;}
+   const sig=signature(t);if(seen.has(sig)){duplicates++;return;}seen.add(sig);
    const id=stableImportId(t);
    const record={...t,id,source:'csv_import',importedAt:new Date().toISOString(),status:'closed'};
    batch.push({id,data:record});
    if(batch.length>=BATCH_SIZE)await flush();
-   if(scanned%100===0){setStatus((cancelImport?'Stopping… ':'Importing… ')+formatBytes(activeFile.size)+' · '+scanned.toLocaleString()+'/'+parsed.rowCount.toLocaleString()+' rows scanned; '+saved.toLocaleString()+' safely saved.');await new Promise(resolve=>setTimeout(resolve,0));}
-  }
+   if(scanned%100===0)setStatus((cancelImport?'Stopping… ':'Importing… ')+formatBytes(activeFile.size)+' · '+scanned.toLocaleString()+'/'+parsed.rowCount.toLocaleString()+' rows scanned; '+saved.toLocaleString()+' safely saved.');
+  },(bytes,total)=>{if(bytes-lastProgress>=128*1024||bytes===total){lastProgress=bytes;const pct=Math.round(bytes/Math.max(1,total)*100);progress.value=pct;setStatus('Importing… '+formatBytes(bytes)+' / '+formatBytes(total)+' ('+pct+'%) · '+scanned.toLocaleString()+' rows scanned · '+saved.toLocaleString()+' saved');}});
+
   await flush();
   // Avoid the full app render here; it reloads the entire journal and may freeze after bulk import.
   if(cancelImport)setStatus('Import paused safely: '+saved.toLocaleString()+' trades saved, '+duplicates.toLocaleString()+' duplicates skipped. Select the same CSV again to resume; saved trades will be skipped.');
