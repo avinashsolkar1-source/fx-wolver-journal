@@ -232,7 +232,8 @@ function setFormField(field,value){
   entry:['entry','entry price','open price','price open'],
   exit:['exit','exit price','close price','price close'],
   quantity:['lot size','lots','lot','volume','quantity','qty','size'],
-  pnl:['profit','profit loss','pnl','p&l','net profit','result']
+  pnl:['profit','profit loss','pnl','p&l','net profit','result'],
+  date:['date','time','datetime','open time','trade date','entry date']
  }[field]||[];
  const normField=s=>String(s||'').toLowerCase().replace(/[_-]+/g,' ').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
  const nodes=[...form.querySelectorAll('input:not([type=file]):not([type=hidden]),select,textarea')];
@@ -243,15 +244,16 @@ function setFormField(field,value){
   return candidates.some(k=>[id,name,ph,aria,txt].some(v=>v===k||v.includes(k)));
  });
  if(!target)return false;
+ if(String(target.value||'').trim()&&!target.dataset.fxwCsvAutofilled)return false;
  let next=String(value);
  if(field==='side'){const s=next.toLowerCase();next=/sell|short/.test(s)?'sell':/buy|long/.test(s)?'buy':next;}
- target.value=next;
+ target.value=next;target.dataset.fxwCsvAutofilled='1';
  target.dispatchEvent(new Event('input',{bubbles:true}));
  target.dispatchEvent(new Event('change',{bubbles:true}));
  return true;
 }
 function fillNewTradeForm(trade){
- const values={symbol:trade.symbol,side:trade.side,entry:trade.entry,exit:trade.exit,quantity:trade.quantity,pnl:trade.pnl};
+ const values={date:trade.date,symbol:trade.symbol,side:trade.side,entry:trade.entry,exit:trade.exit,quantity:trade.quantity,pnl:trade.pnl};
  let count=0;for(const [key,value] of Object.entries(values))if(setFormField(key,value))count++;
  return count;
 }
@@ -261,7 +263,7 @@ function renderPreview(){
  if(!previewRows.length)setStatus('Please map the Symbol / Instrument field above to continue.');
  const show=previewRows;
  $('fxwCsvTable').innerHTML='<div class="fxw-ci-status">Preview: '+(parsed?.rowCount||0).toLocaleString()+' rows (showing '+show.length+')</div><div style="overflow:auto"><table><thead><tr><th>Date</th><th>Symbol</th><th>Side</th><th>Qty</th><th>Entry</th><th>Exit</th><th>P&amp;L</th></tr></thead><tbody>'+show.map(x=>'<tr><td>'+esc(x.date||'—')+'</td><td>'+esc(x.symbol)+'</td><td>'+esc(x.side||'—')+'</td><td>'+esc(x.quantity??'—')+'</td><td>'+esc(x.entry??'—')+'</td><td>'+esc(x.exit??'—')+'</td><td>'+esc(x.pnl??'—')+'</td></tr>').join('')+'</tbody></table></div>';
- if(previewRows.length){const note=$('fxwCsvStatus');if(note)note.textContent='Preview ready: '+(parsed?.rowCount||0).toLocaleString()+' trades detected. Import will save them to your cloud journal.';}
+ if(previewRows.length){const filled=fillNewTradeForm(previewRows[0]);const note=$('fxwCsvStatus');if(note)note.textContent='Preview ready: '+(parsed?.rowCount||0).toLocaleString()+' trades detected. '+(filled?'First trade details (including entry price and lot size) have been filled into the form. ':'')+'Import will save all CSV rows to your cloud journal automatically.';}
 }
 function signature(t){return [t.date,t.symbol,t.side,t.entry,t.exit,t.quantity,t.pnl].join('|').toLowerCase();}
 function stableImportId(t){const value=signature(t);let hash=2166136261;for(let i=0;i<value.length;i++){hash^=value.charCodeAt(i);hash=Math.imul(hash,16777619);}return 'csv_'+(hash>>>0).toString(36);}
