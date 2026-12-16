@@ -33,6 +33,12 @@ jobs:
           find /tmp/fxw -maxdepth 5 -type f -print | sort
           echo "=== TRADE FORM AND RISK REWARD SOURCE SEARCH ==="
           grep -R -n -i -C 5 -E "risk.?reward|riskReward|risk_reward|entry.?price|stop.?loss|lot.?size|take.?profit|target.?price|new.?trade|trade.?modal" /tmp/fxw/public/js /tmp/fxw/public/index.html 2>/dev/null | head -500 || true
+          echo "=== TRADE FORM HTML ==="
+          sed -n '80,230p' /tmp/fxw/public/index.html
+          echo "=== APP TRADE FORM JS ==="
+          sed -n '430,540p' /tmp/fxw/public/js/app.js
+          echo "=== APP TRADE SAVE / RENDER JS ==="
+          grep -n -E "form\.onsubmit|addEventListener\(.submit|function save|function renderTrades|function render\(" /tmp/fxw/public/js/app.js | head -60
           echo "=== APP FORM MARKUP / SCRIPT ENTRY ==="
           grep -n -i -C 5 -E "id=.dlg|id=.fEntry|id=.fStop|id=.fTarget|id=.fQty|id=.fLots|Entry Price|Stop Loss|Lot Size|Risk Reward" /tmp/fxw/public/index.html | head -260 || true
           echo "=== APP JAVASCRIPT FORM FUNCTIONS ==="
