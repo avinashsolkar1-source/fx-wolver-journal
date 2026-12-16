@@ -89,8 +89,8 @@ replacements = [
      "document.getElementById('nMood').value=n.mood; if(document.getElementById('nType')) document.getElementById('nType').value=n.type||'Trade Review';"),
     ("const data = { date:document.getElementById('nDate').value, mood:document.getElementById('nMood').value,",
      "const data = { date:document.getElementById('nDate').value, mood:document.getElementById('nMood').value, type:document.getElementById('nType')?.value||'Trade Review',"),
-    ("\${esc(n.date)} · \${esc(n.mood)}\${n.tag?' · '+esc(n.tag):''}",
-     "\${esc(n.date)} · \${esc(n.mood)}\${n.type?' · '+esc(n.type):''}\${n.tag?' · '+esc(n.tag):''}"),
+    ("${esc(n.date)} · ${esc(n.mood)}${n.tag?' · '+esc(n.tag):''}",
+     "${esc(n.date)} · ${esc(n.mood)}${n.type?' · '+esc(n.type):''}${n.tag?' · '+esc(n.tag):''}"),
     ("const HABIT_LIST=['Followed my trading plan','No revenge trading','Journaled today','Managed risk properly'];",
      "const HABIT_LIST=['Followed my trading plan','No revenge trading','Journaled today','Managed risk properly','Waited for high-quality setups','Respected my daily loss limit','Took a break after emotional trades','Reviewed trades without blaming myself','Practised patience and avoided FOMO','Focused on process, not just profit'];"),
 ]
