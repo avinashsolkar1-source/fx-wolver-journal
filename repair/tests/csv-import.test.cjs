@@ -76,6 +76,15 @@ async function parse(bytes, delimiter, encoding='utf-8') {
   const shortTrade = mapperContext.testMappedRow(['2026-12-16','EURUSD','SELL','0.10','1.1000','1.1050','1.0900','50']);
   assert.equal(shortTrade.direction, 'Sell');
   assert.equal(shortTrade.rr, '1:2.00');
+  const idStart = source.indexOf('function signature(t)');
+  const idEnd = source.indexOf('\nfunction formatBytes', idStart);
+  assert(idStart >= 0 && idEnd > idStart, 'stable CSV trade IDs must exist');
+  vm.runInNewContext(source.slice(idStart, idEnd) + '\nthis.testStableId=stableImportId;', mapperContext);
+  const baseTrade = {date:'2026-12-16',symbol:'EURUSD',side:'buy',entry:1.1,exit:1.11,quantity:.2,stopLoss:1.095,takeProfit:1.12,pnl:125};
+  assert.equal(mapperContext.testStableId(baseTrade), mapperContext.testStableId({...baseTrade}));
+  assert.notEqual(mapperContext.testStableId(baseTrade), mapperContext.testStableId({...baseTrade,takeProfit:1.13}));
+
+
 
   assert.equal(detectDelimiter('A;B;C\n1;2;3'), ';');
   assert.equal(detectDelimiter('A\tB\tC\n1\t2\t3'), '\t');
