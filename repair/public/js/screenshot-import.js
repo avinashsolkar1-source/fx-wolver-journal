@@ -39,9 +39,9 @@ function findValue(text,labels){
  const n=Number(m[1].replace(/,/g,''));return Number.isFinite(n)?String(n):'';
 }
 function infer(text){
- const upper=text.toUpperCase(),symbol=(upper.match(/\\b(?:[A-Z]{6}|XAUUSD|XAGUSD|BTCUSD|ETHUSD|US30|NAS100|SPX500|GER40|UK100|JP225)\\b/)||[])[0]||'';
- const side=/\\bBUY\\b/i.test(text)?'buy':/\\bSELL\\b/i.test(text)?'sell':'';
- const date=(text.match(/\\b20\\d{2}[-/.]\\d{1,2}[-/.]\\d{1,2}\\b/)||[])[0]||'';
+ const upper=text.toUpperCase(),symbol=(upper.match(/\b(?:[A-Z]{6}|XAUUSD|XAGUSD|BTCUSD|ETHUSD|US30|NAS100|SPX500|GER40|UK100|JP225)\b/)||[])[0]||'';
+ const side=/\bBUY\b/i.test(text)?'buy':/\bSELL\b/i.test(text)?'sell':'';
+ const date=(text.match(/\b20\d{2}[-/.]\d{1,2}[-/.]\d{1,2}\b/)||[])[0]||'';
  return {symbol,side,date,entry:findValue(text,'entry(?: price)?|open price'),exit:findValue(text,'exit(?: price)?|close price'),quantity:findValue(text,'volume|lots?|quantity|qty|size'),pnl:findValue(text,'net profit|profit|p\\s*&\\s*l|pnl|result')};
 }
 async function readScreenshot(){
