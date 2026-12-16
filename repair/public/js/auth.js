@@ -95,32 +95,78 @@
       showStartupError(user,e);
     } finally { appStarting=false; }
   }
-  $('loginForm').addEventListener('submit',async e=>{
-    e.preventDefault(); const email=$('lEmail').value.trim().toLowerCase(),password=$('lPass').value;
-    msg('Signing in…','info');
-    let result=await supabaseClient.auth.signInWithPassword({email,password});
-    if(result.error){
-      try{
-        const users=JSON.parse(localStorage.getItem('fxw_local_users')||'{}');
-        const old=Object.values(users).find(x=>x.email===email&&x.password===password);
-        if(old) result=await supabaseClient.auth.signUp({email,password,options:{data:{full_name:old.name||''}}});
-      }catch(_){}
-    }
-    if(result.error){msg(errorText(result.error));return;}
-    if(result.data.session&&result.data.user){msg('');await enter(result.data.user);}
-    else msg('Cloud account created. Confirm your email, then log in.','info');
-  });
-  $('signupForm').addEventListener('submit',async e=>{
+  function prepareAuthForm(id) {
+    const form = $(id);
+    if (!form) { console.error('[FXWOLVER] Missing auth form:', id); return null; }
+    // Do not let browser-native validation silently swallow the submit event.
+    // We display all validation and service errors inside the page instead.
+    form.noValidate = true;
+    form.querySelectorAll('button').forEach(button => {
+      if (!button.classList.contains('pwtoggle') && !button.hasAttribute('data-go')) {
+        button.type = 'submit';
+      }
+    });
+    return form;
+  }
+  const loginForm = prepareAuthForm('loginForm');
+  if (loginForm) loginForm.addEventListener('submit', async e => {
     e.preventDefault();
-    const name=$('sName').value.trim(),email=$('sEmail').value.trim().toLowerCase(),p1=$('sPass').value,p2=$('sPass2').value;
-    if(p1.length<8){msg('Password must be at least 8 characters.');return;}
-    if(p1!==p2){msg("The two passwords don't match.");return;}
-    msg('Creating secure cloud account…','info');
-    const {data,error}=await supabaseClient.auth.signUp({email,password:p1,options:{data:{full_name:name}}});
-    if(error){msg(errorText(error));return;}
-    if(data.session&&data.user){msg('');await enter(data.user);}
-    else msg('Account created. Check your email to confirm, then log in.','info');
+    const button = e.submitter || loginForm.querySelector('button[type="submit"]');
+    const originalLabel = button?.textContent;
+    if (button) { button.disabled = true; button.textContent = 'Signing in…'; }
+    try {
+      const email = $('lEmail')?.value?.trim().toLowerCase() || '';
+      const password = $('lPass')?.value || '';
+      if (!email || !password) { msg('Enter your email and password.'); return; }
+      msg('Signing in…','info');
+      let result = await supabaseClient.auth.signInWithPassword({email,password});
+      if (result.error) {
+        try {
+          const users = JSON.parse(localStorage.getItem('fxw_local_users') || '{}');
+          const old = Object.values(users).find(x => x.email === email && x.password === password);
+          if (old) result = await supabaseClient.auth.signUp({email,password,options:{data:{full_name:old.name||''}}});
+        } catch (_) {}
+      }
+      if (result.error) { msg(errorText(result.error)); return; }
+      if (result.data?.session && result.data?.user) { msg(''); await enter(result.data.user); }
+      else msg('Account found, but email confirmation is required. Check your inbox, then sign in again.','info');
+    } catch (error) {
+      console.error('[FXWOLVER] Sign-in failed:', error);
+      msg('Sign-in could not complete: ' + errorText(error));
+    } finally {
+      if (button) { button.disabled = false; button.textContent = originalLabel || 'Sign In'; }
+    }
   });
+
+  const signupForm = prepareAuthForm('signupForm');
+  if (signupForm) signupForm.addEventListener('submit', async e => {
+    e.preventDefault();
+    const button = e.submitter || signupForm.querySelector('button[type="submit"]');
+    const originalLabel = button?.textContent;
+    if (button) { button.disabled = true; button.textContent = 'Creating account…'; }
+    try {
+      const name = $('sName')?.value?.trim() || '';
+      const email = $('sEmail')?.value?.trim().toLowerCase() || '';
+      const p1 = $('sPass')?.value || '';
+      const p2 = $('sPass2')?.value || '';
+      if (!name || !email || !p1 || !p2) { msg('Fill in all the sign-up fields.'); return; }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { msg('Enter a valid email address.'); return; }
+      if (p1.length < 8) { msg('Password must be at least 8 characters.'); return; }
+      if (p1 !== p2) { msg("The two passwords don't match."); return; }
+      msg('Creating secure cloud account…','info');
+      const {data,error} = await supabaseClient.auth.signUp({email,password:p1,options:{data:{full_name:name}}});
+      if (error) { msg(errorText(error)); return; }
+      if (data?.session && data?.user) { msg(''); await enter(data.user); }
+      else if (data?.user) msg('Account created. Check your email to confirm, then log in.','info');
+      else msg('The sign-up service returned no account. Please try again. Contact support if this repeats.');
+    } catch (error) {
+      console.error('[FXWOLVER] Sign-up failed:', error);
+      msg('Sign-up could not complete: ' + errorText(error));
+    } finally {
+      if (button) { button.disabled = false; button.textContent = originalLabel || 'Create Account'; }
+    }
+  });
+
   $('forgotForm')?.addEventListener('submit',async e=>{
     e.preventDefault(); const email=$('forgotForm')?.querySelector('input[type="email"]')?.value?.trim().toLowerCase();
     if(!email){msg('Enter your email address.');return;}
