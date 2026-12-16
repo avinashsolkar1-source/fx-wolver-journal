@@ -3,6 +3,8 @@ const { chromium } = require('playwright');
 (async () => {
   const browser = await chromium.launch({ headless: true });
   const page = await browser.newPage({ viewport: { width: 1365, height: 900 } });
+  page.setDefaultTimeout(10000);
+  page.setDefaultNavigationTimeout(20000);
   const pageErrors = [];
   const failedScripts = [];
   const failedRequests = [];
@@ -27,13 +29,16 @@ const { chromium } = require('playwright');
     try { await page.waitForLoadState('domcontentloaded', { timeout: 15000 }); }
     catch (_) { domReady = false; }
     if (!domReady) {
-      const diagnostic = await page.evaluate(() => ({
-        readyState: document.readyState,
-        body: document.body?.innerText?.slice(0, 500) || '',
-        scripts: Array.from(document.scripts).map(s => s.src || '[inline]'),
-        loadedScripts: performance.getEntriesByType('resource')
-          .filter(x => x.initiatorType === 'script').map(x => x.name)
-      })).catch(e => ({ evaluationError: e.message }));
+      const diagnostic = await Promise.race([
+        page.evaluate(() => ({
+          readyState: document.readyState,
+          body: document.body?.innerText?.slice(0, 500) || '',
+          scripts: Array.from(document.scripts).map(s => s.src || '[inline]'),
+          loadedScripts: performance.getEntriesByType('resource')
+            .filter(x => x.initiatorType === 'script').map(x => x.name)
+        })).catch(e => ({ evaluationError: e.message })),
+        new Promise(resolve => setTimeout(() => resolve({ evaluationError: 'renderer did not answer diagnostics within 3s' }), 3000))
+      ]);
       throw new Error('DOM did not become ready after HTTP response: ' + JSON.stringify({ diagnostic, failedRequests, failedScripts, pageErrors }));
     }
 
