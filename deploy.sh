@@ -83,14 +83,14 @@ fi
 cp supabase-config.js public/js/config.js
 cp repair/public/_headers public/_headers
 # Stamp every served asset with the exact source revision for production smoke tests.
-python3 - <<'PY'
+BUILD_ID="${GITHUB_SHA:-local-build}" python3 - <<'PY'
 import os, pathlib
 path = pathlib.Path('public/_headers')
 text = path.read_text()
 marker = '/*\n'
 if marker not in text:
     raise SystemExit('Expected global headers block was not found')
-build_id = os.environ.get('GITHUB_SHA', 'local-build')
+build_id = os.environ.get('BUILD_ID', 'local-build')
 text = text.replace(marker, marker + f'  X-FXW-Build-ID: {build_id}\n', 1)
 path.write_text(text)
 print(f'Stamped production build ID: {build_id}')
