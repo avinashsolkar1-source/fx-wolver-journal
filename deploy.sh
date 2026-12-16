@@ -19,7 +19,7 @@ fi
 sed -i 's/^name = "fxwolver-journal"$/name = "fx-wolver-journal"/' wrangler.toml
 
 # Apply the reviewed cloud-backed frontend over the local-only files in the archive.
-for file in api.js auth.js admin.js plans.js target-chart.js feature-matrix.js csv-import.js csv-worker.js screenshot-import.js; do
+for file in api.js auth.js admin.js plans.js target-chart.js feature-matrix.js csv-import.js csv-worker.js screenshot-import.js risk-tools.js; do
   if [ ! -f "repair/public/js/$file" ]; then
     echo "Missing repair/public/js/$file"
     exit 1
@@ -137,6 +137,18 @@ path.write_text(updated)
 PY
   fi
 
+  if grep -q 'src="/js/csv-import.js"' "$html" && ! grep -q 'src="/js/risk-tools.js"' "$html"; then
+    python3 - "$html" <<'PY'
+import pathlib, re, sys
+path = pathlib.Path(sys.argv[1])
+text = path.read_text()
+updated, count = re.subn(r'<script src="/js/csv-import.js(?:\?[^"]*)?"></script>', '<script src="/js/csv-import.js?v=broker-csv-autoform-20261216"></script>\n<script src="/js/risk-tools.js?v=risk-lab-20261216"></script>', text, count=1, flags=re.I)
+if count != 1:
+    raise SystemExit(f"Could not inject risk-tools.js into {path}: csv-import.js tag not found")
+path.write_text(updated)
+PY
+  fi
+
   if grep -q 'src="/js/feature-matrix.js"' "$html" && ! grep -q 'src="/js/csv-import.js"' "$html"; then
     python3 - "$html" <<'PY'
 import pathlib, re, sys
@@ -165,6 +177,7 @@ for html in pathlib.Path("public").rglob("*.html"):
         ("csv-import.js", "broker-csv-autoform-20261216"),
         ("csv-worker.js", "csv-worker-20261216"),
         ("screenshot-import.js", "screenshot-ocr-stream-20261216"),
+        ("risk-tools.js", "risk-lab-20261216"),
     ):
         pattern = rf'src="/js/{re.escape(filename)}(?:\?[^"]*)?"'
         text, count = re.subn(
@@ -189,6 +202,7 @@ node --check public/js/feature-matrix.js
 node --check public/js/csv-import.js
 node --check public/js/csv-worker.js
 node --check public/js/screenshot-import.js
+node --check public/js/risk-tools.js
 node repair/tests/csv-import.test.cjs
 grep -q 'src="/js/admin.js"' public/index.html || {
   echo "Admin controller script was not added to public/index.html"
