@@ -135,7 +135,7 @@ async function* streamCSVRows(file,delimiter){
   else cell+=ch;
  };
  while(offset<file.size){
-  const chunk=await file.slice(offset,Math.min(offset+1024*1024,file.size)).arrayBuffer();offset+=chunk.byteLength;
+  const chunk=await file.slice(offset,Math.min(offset+256*1024,file.size)).arrayBuffer();offset+=chunk.byteLength;
   buffer+=decoder.decode(chunk,{stream:offset<file.size});
   let i=0,limit=buffer.length;
   if(offset<file.size&&quoted&&buffer.endsWith('"'))limit--;
