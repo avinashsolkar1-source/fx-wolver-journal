@@ -115,9 +115,40 @@ const { chromium } = require('playwright');
       })()
     }));
 
+    const mobileContext = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    const mobilePage = await mobileContext.newPage();
+    const mobileErrors = [];
+    mobilePage.on('pageerror', error => mobileErrors.push(error.message));
+    const mobileResponse = await mobilePage.goto('https://fx-wolver-journal.fxwolver.workers.dev/', { waitUntil: 'domcontentloaded', timeout: 30000 });
+    if (!mobileResponse || !mobileResponse.ok()) throw new Error('Mobile production page returned HTTP ' + (mobileResponse && mobileResponse.status()));
+    await mobilePage.waitForFunction(() => {
+      const auth = document.querySelector('#authScreen');
+      const login = document.querySelector('#loginBtn');
+      const email = document.querySelector('#lEmail');
+      const password = document.querySelector('#lPass');
+      const splash = document.querySelector('#splash');
+      const visible = el => {
+        if (!el) return false;
+        const style = getComputedStyle(el), rect = el.getBoundingClientRect();
+        return !el.hidden && style.display !== 'none' && style.visibility !== 'hidden' &&
+          rect.width > 0 && rect.height > 0;
+      };
+      return visible(auth) && visible(login) && visible(email) && visible(password) &&
+        (!splash || splash.hidden || getComputedStyle(splash).display === 'none' ||
+          getComputedStyle(splash).visibility === 'hidden');
+    }, { timeout: 20000 });
+    const mobileResult = await mobilePage.evaluate(() => ({
+      viewport: { width: innerWidth, height: innerHeight },
+      loginVisible: document.querySelector('#loginBtn').getBoundingClientRect().width > 0,
+      emailVisible: document.querySelector('#lEmail').getBoundingClientRect().width > 0,
+      passwordVisible: document.querySelector('#lPass').getBoundingClientRect().width > 0
+    }));
+    if (mobileErrors.length) throw new Error('Mobile browser JavaScript errors: ' + mobileErrors.join(' | '));
+    await mobileContext.close();
+
     if (pageErrors.length) throw new Error('Browser JavaScript errors: ' + pageErrors.join(' | ') + '; failed requests: ' + JSON.stringify(failedRequests));
     if (failedScripts.length) throw new Error('Script load failures: ' + JSON.stringify(failedScripts));
-    console.log('PRODUCTION STARTUP E2E PASSED', JSON.stringify({ ...result, sdkReady }));
+    console.log('PRODUCTION STARTUP E2E PASSED', JSON.stringify({ desktop: result, mobile: mobileResult, sdkReady }));
   } finally {
     await browser.close();
   }
