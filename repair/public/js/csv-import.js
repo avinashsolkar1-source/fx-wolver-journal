@@ -51,6 +51,15 @@ function findNewTradeForm(){
  for(const root of roots){
   const forms=[...root.querySelectorAll('form')].filter(visible);
   for(const form of forms){
+   // CSV trade import belongs only in the dedicated New Trade form.
+   // Never mount it inside Profile or the eight free-writing journal workspaces.
+   if(form.closest('#fxwStudioOverlay'))continue;
+   let ancestor=form,profileContext=false;
+   for(let depth=0;ancestor&&depth<8;depth++,ancestor=ancestor.parentElement){
+    const identity=[ancestor.id,typeof ancestor.className==='string'?ancestor.className:'',ancestor.getAttribute('aria-label')||''].join(' ').toLowerCase();
+    if(/profile/.test(identity)){profileContext=true;break;}
+   }
+   if(profileContext)continue;
    const fields=[...form.querySelectorAll('input,select,textarea')];
    const hints=fields.map(x=>[x.id,x.name,x.placeholder,x.getAttribute('aria-label')].join(' ')).join(' ').toLowerCase();
    const labels=(form.innerText||'').toLowerCase();
