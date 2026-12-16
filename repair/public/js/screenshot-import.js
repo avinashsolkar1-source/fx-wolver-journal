@@ -36,7 +36,7 @@ function loadOcr(){
 async function compressImage(file){
  let bitmap=null;
  try{
-  if('createImageBitmap' in window)bitmap=await createImageBitmap(file,{resizeWidth:1400,resizeHeight:1400,resizeQuality:'high'});
+  if('createImageBitmap' in window)bitmap=await createImageBitmap(file,{resizeWidth:1400,resizeQuality:'high'});
   if(!bitmap){
    const url=URL.createObjectURL(file);
    try{const img=new Image();img.src=url;await img.decode();const scale=Math.min(1,1400/Math.max(img.width,img.height)),canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(img.width*scale));canvas.height=Math.max(1,Math.round(img.height*scale));canvas.getContext('2d',{alpha:false}).drawImage(img,0,0,canvas.width,canvas.height);return await new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error('Could not resize image.')),'image/jpeg',.68));}
