@@ -266,7 +266,7 @@ const { chromium } = require('playwright');
     await authPage.waitForFunction(() => { const e=document.querySelector('#fxwStudioLauncher'); return !!e && getComputedStyle(e).display !== 'none'; }, { timeout: 15000 });
     await authPage.locator('#fxwStudioLauncher').click();
     await authPage.waitForFunction(() => document.querySelector('#fxwStudioOverlay') && !document.querySelector('#fxwStudioOverlay').hidden, { timeout: 10000 });
-    await authPage.locator('[data-studio-section]').nth(0).click();
+    await authPage.locator('[data-studio-section]').nth(1).click();
     await authPage.waitForFunction(() => document.querySelectorAll('#fxwStudioHistory .fxw-studio-record').length === 1, { timeout: 10000 });
     await authPage.setViewportSize({ width: 390, height: 844 });
     const mobileColumns = await authPage.locator('.fxw-studio-layout').evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').length);
