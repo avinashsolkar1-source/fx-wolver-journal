@@ -223,6 +223,8 @@ const { chromium } = require('playwright');
       return !!e && !e.hidden;
     }, { timeout: 10000 });
     const studioSections = await authPage.locator('[data-studio-section]').count();
+    const studioLayout = await authPage.evaluate(() => { const main=document.querySelector('.fxw-studio-main').getBoundingClientRect(); const history=document.querySelector('.fxw-studio-history-column').getBoundingClientRect(); return {mainRight:main.right,historyLeft:history.left}; });
+    if (studioLayout.historyLeft <= studioLayout.mainRight) throw new Error('Saved history is not positioned in the right-hand desktop column: ' + JSON.stringify(studioLayout));
     if (studioSections !== 8) throw new Error('Trading & Life Studio must contain exactly eight sections; found ' + studioSections);
     const expectedSections = [
       'Trading Intelligence','Strategy DNA Lab','Trade Autopsy','What-If Simulator',
@@ -243,6 +245,8 @@ const { chromium } = require('playwright');
     const savedStudioRows = Array.from(mockJournal.values()).filter(row => row.client_id.startsWith('fxw_studio_records:') && !row.deleted);
     if (savedStudioRows.length !== 8) throw new Error('Expected eight saved cloud records, found ' + savedStudioRows.length);
     await authPage.locator('[data-studio-section]').nth(0).click();
+    const historyPreview = await authPage.locator('#fxwStudioHistory .fxw-studio-record-preview').first().textContent();
+    if (!historyPreview || !historyPreview.includes('Automated cloud persistence verification')) throw new Error('Saved history preview is missing the record content.');
     await authPage.locator('#fxwStudioHistory .fxw-studio-record-main').first().click();
     await authPage.waitForSelector('#fxwStudioDetail:not([hidden])');
     await authPage.locator('#fxwStudioDetailEdit').click();
@@ -251,13 +255,22 @@ const { chromium } = require('playwright');
     await authPage.waitForFunction(() => document.querySelector('#fxwStudioStatus')?.textContent === 'Record saved to your account.', { timeout: 10000 });
     const edited = Array.from(mockJournal.values()).find(row => row.client_id.startsWith('fxw_studio_records:') && row.data?.title === 'E2E Edited Trading Intelligence');
     if (!edited) throw new Error('Studio edit did not persist through the journal RPC.');
-    await authPage.locator('#fxwStudioHistory .fxw-studio-mini.danger').first().click();
     authPage.once('dialog', dialog => dialog.accept());
+    await authPage.locator('#fxwStudioHistory .fxw-studio-mini.danger').first().click();
     const beforeDelete = Array.from(mockJournal.values()).filter(row => row.client_id.startsWith('fxw_studio_records:') && !row.deleted).length;
     if (beforeDelete !== 8) throw new Error('Unexpected Studio record count before delete: ' + beforeDelete);
     await authPage.waitForFunction(() => Array.from(document.querySelectorAll('#fxwStudioHistory .fxw-studio-record')).length === 7, { timeout: 10000 });
     const remaining = Array.from(mockJournal.values()).filter(row => row.client_id.startsWith('fxw_studio_records:') && !row.deleted);
     if (remaining.length !== 7) throw new Error('Studio delete did not persist through the journal RPC.');
+    await authPage.reload({ waitUntil: 'domcontentloaded' });
+    await authPage.waitForFunction(() => { const e=document.querySelector('#fxwStudioLauncher'); return !!e && getComputedStyle(e).display !== 'none'; }, { timeout: 15000 });
+    await authPage.locator('#fxwStudioLauncher').click();
+    await authPage.waitForFunction(() => document.querySelector('#fxwStudioOverlay') && !document.querySelector('#fxwStudioOverlay').hidden, { timeout: 10000 });
+    await authPage.locator('[data-studio-section]').nth(0).click();
+    await authPage.waitForFunction(() => document.querySelectorAll('#fxwStudioHistory .fxw-studio-record').length === 1, { timeout: 10000 });
+    await authPage.setViewportSize({ width: 390, height: 844 });
+    const mobileColumns = await authPage.locator('.fxw-studio-layout').evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').length);
+    if (mobileColumns !== 1) throw new Error('Studio did not collapse to a single column on mobile.');
     await authContext.close();
 
     // Verify every local script is tied to this exact deployment and that a
