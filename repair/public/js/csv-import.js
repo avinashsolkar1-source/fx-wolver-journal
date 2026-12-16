@@ -259,7 +259,7 @@ async function save(){
  const uid=typeof activeUid==='function'?activeUid():(localStorage.getItem('fxw_active_uid')||'guest');
  button.disabled=true;$('fxwCsvPreview').disabled=true;$('fxwCsvCancel').hidden=false;$('fxwCsvCancel').disabled=false;cancelImport=false;const progress=$('fxwCsvProgress');progress.hidden=false;progress.value=0;setStatus('Preparing secure batch import…');
  let saved=0,duplicates=0,failed=0,scanned=0,batch=[],batchIds=new Set();
- const BATCH_SIZE=10;
+ const BATCH_SIZE=200;
  const flush=async()=>{if(!batch.length)return;const current=batch;batch=[];batchIds.clear();await DB.putMany('journal_trades',uid,current);saved+=current.length;};
  try{
   // Avoid pulling the entire journal into memory before a CSV import.
