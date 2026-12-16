@@ -19,7 +19,7 @@ fi
 sed -i 's/^name = "fxwolver-journal"$/name = "fx-wolver-journal"/' wrangler.toml
 
 # Apply the reviewed cloud-backed frontend over the local-only files in the archive.
-for file in api.js auth.js admin.js plans.js target-chart.js feature-matrix.js csv-import.js screenshot-import.js; do
+for file in api.js auth.js admin.js plans.js target-chart.js feature-matrix.js csv-import.js; do
   if [ ! -f "repair/public/js/$file" ]; then
     echo "Missing repair/public/js/$file"
     exit 1
@@ -149,17 +149,6 @@ path.write_text(updated)
 PY
   fi
 
-  if grep -q 'src="/js/csv-import.js' "$html" && ! grep -q 'src="/js/screenshot-import.js"' "$html"; then
-    python3 - "$html" <<'PY'
-import pathlib, re, sys
-path = pathlib.Path(sys.argv[1])
-text = path.read_text()
-updated, count = re.subn(r'(<script src="/js/csv-import.js[^"]*"></script>)', lambda m: m.group(1) + chr(10) + '<script src="/js/screenshot-import.js?v=screenshot-ocr-20261216"></script>', text, count=1, flags=re.I)
-if count != 1:
-    raise SystemExit(f"Could not inject screenshot-import.js into {path}: csv-import.js tag not found")
-path.write_text(updated)
-PY
-  fi
 done < <(find public -type f -name '*.html' -print0)
 
 # Bust browser caches for the updated app and profile target UI scripts.
@@ -195,7 +184,6 @@ node --check public/js/plans.js
 node --check public/js/target-chart.js
 node --check public/js/feature-matrix.js
 node --check public/js/csv-import.js
-node --check public/js/screenshot-import.js
 grep -q 'src="/js/admin.js"' public/index.html || {
   echo "Admin controller script was not added to public/index.html"
   exit 1
