@@ -1,23 +1,40 @@
-/* Remove CSV trade-file upload controls from Profile only; preserve the dedicated journal importer. */
+/* Remove the complete CSV trade-import panel from Profile only; preserve New Trade import and photo uploads. */
 (function(){
 'use strict';
-function cleanProfileCsvUploads(){
- document.querySelectorAll('input[type="file"]').forEach(input=>{
-  const meta=[input.id,input.name,input.accept,input.getAttribute('data-import'),input.getAttribute('aria-label'),input.title].join(' ').toLowerCase();
-  let scope=null,node=input;
-  for(let depth=0;node&&depth<10;depth++,node=node.parentElement){
-   const identity=[node.id,typeof node.className==='string'?node.className:'',node.getAttribute('aria-label')||''].join(' ').toLowerCase();
-   const heading=Array.from(node.querySelectorAll(':scope > h1,:scope > h2,:scope > h3,:scope > header')).map(x=>x.textContent||'').join(' ').trim();
-   if(/profile/.test(identity)||/^(profile|my profile|account profile)$/i.test(heading)){scope=node;break;}
+const profileHeading=/^(my\s+)?profile(?:\s+settings)?$|^account\s+profile$/i;
+function isProfileContext(node){
+ for(let current=node,depth=0;current&&depth<12;current=current.parentElement,depth++){
+  const identity=[current.id,typeof current.className==='string'?current.className:'',current.getAttribute?.('aria-label')||'',current.getAttribute?.('data-panel')||''].join(' ').toLowerCase();
+  if(/profile/.test(identity))return true;
+  const headings=[...current.querySelectorAll?.('h1,h2,h3,[role="heading"],.modal-title,.dialog-title')||[]].map(x=>(x.textContent||'').trim()).filter(Boolean);
+  if(headings.some(x=>profileHeading.test(x)))return true;
+  const dialog=current.matches?.('dialog,[role="dialog"],.modal,.modal-content,.dialog')?current:null;
+  if(dialog){
+   const title=dialog.getAttribute('aria-label')||dialog.getAttribute('data-title')||'';
+   if(profileHeading.test(title))return true;
   }
-  if(!scope)return;
+ }
+ return false;
+}
+function cleanProfileCsvUploads(){
+ // Remove the entire uploader card if it was previously mounted in a Profile dialog.
+ document.querySelectorAll('#fxwCsvImport').forEach(panel=>{if(isProfileContext(panel))panel.remove();});
+ // Also remove older/static variants that render the same Trade data import panel without the current ID.
+ document.querySelectorAll('section,article,.card,.panel,.form-group,.form-row').forEach(panel=>{
+  if(!isProfileContext(panel))return;
+  const text=(panel.innerText||panel.textContent||'').replace(/\s+/g,' ').trim();
+  if(/Trade data import/i.test(text)&&/Import trades from CSV/i.test(text)&&/Drop your broker CSV here/i.test(text))panel.remove();
+ });
+ document.querySelectorAll('input[type="file"]').forEach(input=>{
+  if(!isProfileContext(input))return;
+  const meta=[input.id,input.name,input.accept,input.getAttribute('data-import'),input.getAttribute('aria-label'),input.title].join(' ').toLowerCase();
   const nearby=(input.parentElement?.textContent||'')+' '+(input.closest('label')?.textContent||'');
   if(!/csv|spreadsheet|trade history|broker|import trades/i.test(meta+' '+nearby))return;
   const wrapper=input.closest('.full,.form-group,.form-row,.field,label')||input;
-  if(wrapper!==scope&&scope.contains(wrapper))wrapper.remove();else input.remove();
+  if(wrapper!==input&&wrapper.parentElement)wrapper.remove();else input.remove();
  });
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',cleanProfileCsvUploads,{once:true});else cleanProfileCsvUploads();
 if(document.documentElement)new MutationObserver(cleanProfileCsvUploads).observe(document.documentElement,{childList:true,subtree:true});
-window.FXWProfileCsvCleanup={run:cleanProfileCsvUploads};
+window.FXWProfileCsvCleanup={run:cleanProfileCsvUploads,isProfileContext};
 })();
