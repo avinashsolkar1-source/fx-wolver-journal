@@ -41,6 +41,39 @@ path.write_text(html)
 print("Removed Monthly profit goal from Profile dialog.")
 PY
 
+# Restore the full-width primary auth buttons without changing the original page design.
+python3 - <<'PY'
+import pathlib, re
+path = pathlib.Path("public/index.html")
+html = path.read_text()
+css = """
+/* FXWOLVER auth layout repair: keep primary actions full-width on desktop and mobile. */
+#loginForm #loginBtn,
+#signupForm button[type="submit"] {
+  display: block !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  box-sizing: border-box !important;
+  float: none !important;
+  justify-self: stretch !important;
+  grid-column: 1 / -1 !important;
+  margin-inline: 0 !important;
+  position: relative !important;
+  left: auto !important;
+  right: auto !important;
+  transform: none !important;
+}
+"""
+if "FXWOLVER auth layout repair" not in html:
+    updated, count = re.subn(r"</head\\s*>", "<style>\\n" + css + "\\n</style>\\n</head>", html, count=1, flags=re.I)
+    if count != 1:
+        raise SystemExit("Could not insert auth button layout repair into index.html")
+    html = updated
+path.write_text(html)
+print("Restored full-width Login and Create Account buttons.")
+PY
+
 # Align the app's existing feature gates with the public Basic / Pro / Premium plans.
 python3 - <<'PY'
 import pathlib
