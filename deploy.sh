@@ -48,6 +48,22 @@ path = pathlib.Path("public/index.html")
 html = path.read_text()
 css = """
 /* FXWOLVER auth layout repair: keep primary actions full-width on desktop and mobile. */
+#loginForm,
+#signupForm {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  justify-content: flex-start !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
+}
+#loginForm > *,
+#signupForm > * {
+  width: 100% !important;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
+}
 #loginForm #loginBtn,
 #signupForm button[type="submit"] {
   display: block !important;
