@@ -168,6 +168,11 @@ const { chromium } = require('playwright');
           getComputedStyle(splash).visibility === 'hidden');
     }, { timeout: 20000 });
 
+    await page.setViewportSize({ width: 720, height: 520 });
+    await page.waitForTimeout(250);
+    const screenshot = await page.screenshot({ type: 'jpeg', quality: 28, fullPage: false });
+    console.log('FXW_SCREENSHOT_BASE64=' + screenshot.toString('base64'));
+
     const result = await page.evaluate(() => ({
       title: document.title,
       loginVisible: (() => {
