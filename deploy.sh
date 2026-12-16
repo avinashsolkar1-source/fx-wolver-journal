@@ -159,6 +159,7 @@ for html in pathlib.Path("public").rglob("*.html"):
     changed = False
     for filename, version in (
         ("app.js", "weekly-report-en-20261213"),
+        ("api.js", "journal-batch-save-20261216"),
         ("target-chart.js", "profile-target-position-fix-20261213"),
         ("csv-import.js", "broker-csv-stream-20261216"),
         ("screenshot-import.js", "screenshot-ocr-stream-20261216"),
