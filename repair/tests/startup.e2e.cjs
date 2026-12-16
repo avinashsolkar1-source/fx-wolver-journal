@@ -111,6 +111,32 @@ const { chromium } = require('playwright');
       throw new Error('Supabase Auth endpoint was not reachable from the production browser: ' + authProbe);
     }
 
+    // Verify every local script is tied to this exact deployment and that a
+    // second visit (with browser cache populated) still opens the login UI.
+    const buildSha = process.env.GITHUB_SHA;
+    const scriptCacheKeys = await page.evaluate(() => Array.from(document.scripts)
+      .filter(script => script.src && new URL(script.src).pathname.startsWith('/js/'))
+      .map(script => ({ file: new URL(script.src).pathname, version: new URL(script.src).searchParams.get('v') })));
+    const staleScriptKeys = scriptCacheKeys.filter(item => item.version !== buildSha);
+    if (!buildSha || !scriptCacheKeys.length || staleScriptKeys.length) {
+      throw new Error('Local script cache keys do not match the deployed build: ' + JSON.stringify({ buildSha, staleScriptKeys }));
+    }
+    await page.reload({ waitUntil: 'domcontentloaded', timeout: 30000 });
+    await page.waitForFunction(() => {
+      const auth = document.querySelector('#authScreen');
+      const login = document.querySelector('#loginBtn');
+      const splash = document.querySelector('#splash');
+      const visible = el => {
+        if (!el) return false;
+        const style = getComputedStyle(el), rect = el.getBoundingClientRect();
+        return !el.hidden && style.display !== 'none' && style.visibility !== 'hidden' &&
+          rect.width > 0 && rect.height > 0;
+      };
+      return visible(auth) && visible(login) &&
+        (!splash || splash.hidden || getComputedStyle(splash).display === 'none' ||
+          getComputedStyle(splash).visibility === 'hidden');
+    }, { timeout: 20000 });
+
     const result = await page.evaluate(() => ({
       title: document.title,
       loginVisible: (() => {
@@ -163,7 +189,7 @@ const { chromium } = require('playwright');
 
     if (pageErrors.length) throw new Error('Browser JavaScript errors: ' + pageErrors.join(' | ') + '; failed requests: ' + JSON.stringify(failedRequests));
     if (failedScripts.length) throw new Error('Script load failures: ' + JSON.stringify(failedScripts));
-    console.log('PRODUCTION STARTUP E2E PASSED', JSON.stringify({ desktop: result, mobile: mobileResult, sdkReady }));
+    console.log('PRODUCTION STARTUP E2E PASSED', JSON.stringify({ desktop: result, mobile: mobileResult, sdkReady, authProbe, scriptCacheKeys, cachedReload: 'passed' }));
   } finally {
     await browser.close();
   }
