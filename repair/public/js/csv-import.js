@@ -194,7 +194,7 @@ async function scanCSV(file,delimiter,onRow,onProgress,encoding='utf-8'){
 async function preview(){
  const token=++previewToken,file=$('fxwCsvFile').files[0];if(!file){setStatus('Please choose a CSV file first.',true);return;}
  if(!/\.(csv|txt)$/i.test(file.name)&&file.type!=='text/csv'&&file.type!=='text/plain'){setStatus('Please choose a CSV or TXT file.',true);return;}
- const MAX_CSV_BYTES=25*1024*1024;
+ const MAX_CSV_BYTES=25*1024*1024;\n const MAX_CSV_ROWS=10000;
  if(file.size>MAX_CSV_BYTES){setStatus('CSV is '+(file.size/1048576).toFixed(2)+' MB. Maximum supported size is 25 MB. Please split the export into smaller files.',true);$('fxwCsvFile').value='';return;}
  activeFile=file;parsed=[];previewRows=[];previewSample=[];$('fxwCsvSave').disabled=true;$('fxwCsvPreview').disabled=true;
  setStatus('Reading CSV… 0 KB / '+formatBytes(file.size)+' (0%)');
@@ -205,13 +205,13 @@ async function preview(){
   await scanCSV(file,delimiter,row=>{
    if(token!==previewToken)return;
    if(!headerSeen){headers=row.map((h,i)=>String(h||('Column '+(i+1))).trim());headerSeen=true;mapped=detectMapping(headers);return;}
-   count++;if(previewSample.length<8)previewSample.push(row);
+   count++;if(count>MAX_CSV_ROWS)throw Error('This file contains more than 10,000 trades. To keep the journal responsive, split it into files of up to 10,000 trades each and upload them one by one.');if(previewSample.length<8)previewSample.push(row);
    if(count%5000===0)setStatus('Scanning CSV… '+count.toLocaleString()+' rows checked.');
   },(bytes,total)=>{if(bytes-lastProgress>=128*1024||bytes===total){lastProgress=bytes;const pct=Math.round(bytes/Math.max(1,total)*100);setStatus('Reading CSV… '+formatBytes(bytes)+' / '+formatBytes(total)+' ('+pct+'%) · '+count.toLocaleString()+' rows found');}},encoding);
 
   if(!headerSeen||!count)throw Error('CSV must contain a header row and at least one trade row.');
   parsed={file,delimiter,rowCount:count};renderMapping();renderPreview();
-  setStatus(count.toLocaleString()+' trades detected. Import is starting automatically…');
+  setStatus(count.toLocaleString()+' trades detected. Safe per-file limit: 10,000 trades / 25 MB. Import is starting automatically…');
   if(mapped.symbol!=null)await save();else setStatus('CSV read, but Symbol / Instrument column was not detected. Choose it in the mapping above to continue.',true);
  }catch(e){parsed=null;activeFile=null;$('fxwCsvSave').disabled=true;setStatus(e.message||'Could not read this CSV.',true);}
  finally{if(token===previewToken)$('fxwCsvPreview').disabled=false;}
