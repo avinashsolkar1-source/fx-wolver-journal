@@ -8,11 +8,17 @@ const { chromium } = require('playwright');
   const pageErrors = [];
   const failedScripts = [];
   const failedRequests = [];
+  const scriptRequests = [];
+  const scriptResponses = [];
   page.on('pageerror', error => pageErrors.push(error.message));
+  page.on('request', request => {
+    if (request.resourceType() === 'script') scriptRequests.push(request.url());
+  });
   page.on('requestfailed', request => failedRequests.push({ url: request.url(), error: request.failure()?.errorText }));
   page.on('response', response => {
-    if (response.request().resourceType() === 'script' && response.status() >= 400) {
-      failedScripts.push({ url: response.url(), status: response.status() });
+    if (response.request().resourceType() === 'script') {
+      scriptResponses.push({ url: response.url(), status: response.status() });
+      if (response.status() >= 400) failedScripts.push({ url: response.url(), status: response.status() });
     }
   });
 
@@ -39,7 +45,7 @@ const { chromium } = require('playwright');
         })).catch(e => ({ evaluationError: e.message })),
         new Promise(resolve => setTimeout(() => resolve({ evaluationError: 'renderer did not answer diagnostics within 3s' }), 3000))
       ]);
-      throw new Error('DOM did not become ready after HTTP response: ' + JSON.stringify({ diagnostic, failedRequests, failedScripts, pageErrors }));
+      throw new Error('DOM did not become ready after HTTP response: ' + JSON.stringify({ diagnostic, scriptRequests, scriptResponses, failedRequests, failedScripts, pageErrors }));
     }
 
     await page.waitForFunction(() => {
