@@ -19,7 +19,7 @@ fi
 sed -i 's/^name = "fxwolver-journal"$/name = "fx-wolver-journal"/' wrangler.toml
 
 # Apply the reviewed cloud-backed frontend over the local-only files in the archive.
-for file in api.js auth.js admin.js plans.js target-chart.js feature-matrix.js csv-import.js csv-worker.js screenshot-import.js risk-tools.js; do
+for file in api.js auth.js admin.js plans.js target-chart.js feature-matrix.js csv-import.js csv-worker.js screenshot-import.js risk-tools.js journal-enhancements.js; do
   if [ ! -f "repair/public/js/$file" ]; then
     echo "Missing repair/public/js/$file"
     exit 1
@@ -73,6 +73,33 @@ for asset in assets:
     if count:
         asset.write_text(content)
         print(f"Translated Weekly Report notice in {asset}")
+PY
+
+# Integrate calculated risk fields and preserve note type metadata in the existing app model.
+python3 - <<'PY'
+import pathlib
+path = pathlib.Path("public/js/app.js")
+source = path.read_text()
+replacements = [
+    ("document.getElementById('fEntry').value=t.entry??''; document.getElementById('fExit').value=t.exit??'';",
+     "document.getElementById('fEntry').value=t.entry??''; document.getElementById('fStopLoss').value=t.stopLoss??''; document.getElementById('fTakeProfit').value=t.takeProfit??''; document.getElementById('fExit').value=t.exit??''; document.getElementById('fEntry').dispatchEvent(new Event('input',{bubbles:true}));"),
+    ("entry: document.getElementById('fEntry').value ? +document.getElementById('fEntry').value : null,",
+     "entry: document.getElementById('fEntry').value ? +document.getElementById('fEntry').value : null,\n    stopLoss: document.getElementById('fStopLoss')?.value ? +document.getElementById('fStopLoss').value : null,\n    takeProfit: document.getElementById('fTakeProfit')?.value ? +document.getElementById('fTakeProfit').value : null,"),
+    ("document.getElementById('nMood').value=n.mood;",
+     "document.getElementById('nMood').value=n.mood; if(document.getElementById('nType')) document.getElementById('nType').value=n.type||'Trade Review';"),
+    ("const data = { date:document.getElementById('nDate').value, mood:document.getElementById('nMood').value,",
+     "const data = { date:document.getElementById('nDate').value, mood:document.getElementById('nMood').value, type:document.getElementById('nType')?.value||'Trade Review',"),
+    ("\${esc(n.date)} · \${esc(n.mood)}\${n.tag?' · '+esc(n.tag):''}",
+     "\${esc(n.date)} · \${esc(n.mood)}\${n.type?' · '+esc(n.type):''}\${n.tag?' · '+esc(n.tag):''}"),
+    ("const HABIT_LIST=['Followed my trading plan','No revenge trading','Journaled today','Managed risk properly'];",
+     "const HABIT_LIST=['Followed my trading plan','No revenge trading','Journaled today','Managed risk properly','Waited for high-quality setups','Respected my daily loss limit','Took a break after emotional trades','Reviewed trades without blaming myself','Practised patience and avoided FOMO','Focused on process, not just profit'];"),
+]
+for old, new in replacements:
+    if old not in source:
+        raise SystemExit("Required app integration point not found: " + old[:110])
+    source = source.replace(old, new, 1)
+path.write_text(source)
+print("Integrated saved stop/target prices, note types and ten daily discipline habits.")
 PY
 
 # The page already loads /js/config.js; publish the root config at that exact path.
@@ -137,6 +164,18 @@ path.write_text(updated)
 PY
   fi
 
+  if grep -q 'src="/js/risk-tools.js"' "$html" && ! grep -q 'src="/js/journal-enhancements.js"' "$html"; then
+    python3 - "$html" <<'PY'
+import pathlib, re, sys
+path = pathlib.Path(sys.argv[1])
+text = path.read_text()
+updated, count = re.subn(r'<script src="/js/risk-tools.js(?:\?[^"]*)?"></script>', '<script src="/js/risk-tools.js?v=risk-lab-final-20261216"></script>\n<script src="/js/journal-enhancements.js?v=journal-notes-final-20261216"></script>', text, count=1, flags=re.I)
+if count != 1:
+    raise SystemExit(f"Could not inject journal-enhancements.js into {path}")
+path.write_text(updated)
+PY
+  fi
+
   if grep -q 'src="/js/csv-import.js"' "$html" && ! grep -q 'src="/js/risk-tools.js"' "$html"; then
     python3 - "$html" <<'PY'
 import pathlib, re, sys
@@ -177,7 +216,8 @@ for html in pathlib.Path("public").rglob("*.html"):
         ("csv-import.js", "broker-csv-autoform-20261216"),
         ("csv-worker.js", "csv-worker-20261216"),
         ("screenshot-import.js", "screenshot-ocr-stream-20261216"),
-        ("risk-tools.js", "risk-lab-20261216"),
+        ("risk-tools.js", "risk-lab-final-20261216"),
+        ("journal-enhancements.js", "journal-notes-final-20261216"),
     ):
         pattern = rf'src="/js/{re.escape(filename)}(?:\?[^"]*)?"'
         text, count = re.subn(
@@ -203,6 +243,7 @@ node --check public/js/csv-import.js
 node --check public/js/csv-worker.js
 node --check public/js/screenshot-import.js
 node --check public/js/risk-tools.js
+node --check public/js/journal-enhancements.js
 node repair/tests/csv-import.test.cjs
 grep -q 'src="/js/admin.js"' public/index.html || {
   echo "Admin controller script was not added to public/index.html"
