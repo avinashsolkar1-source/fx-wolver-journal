@@ -161,7 +161,7 @@ for html in pathlib.Path("public").rglob("*.html"):
         ("app.js", "weekly-report-en-20261213"),
         ("api.js", "journal-batch-save-20261216"),
         ("target-chart.js", "profile-target-position-fix-20261213"),
-        ("csv-import.js", "broker-csv-auto-utf16-20261216"),
+        ("csv-import.js", "broker-csv-main-thread-yield-20261216"),
         ("screenshot-import.js", "screenshot-ocr-stream-20261216"),
     ):
         pattern = rf'src="/js/{re.escape(filename)}(?:\?[^"]*)?"'
