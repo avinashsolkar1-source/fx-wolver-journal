@@ -28,7 +28,7 @@ function addTradeFields(){
  const form=$('form'),entry=$('fEntry'),rr=$('fRR');if(!form||!entry||!rr)return;
  if(!$('fStopLoss')){
   const wrap=document.createElement('div');wrap.innerHTML='<div><label for="fStopLoss">Stop Loss (SL)</label><input type="number" step="any" id="fStopLoss" placeholder="Planned stop price"></div><div><label for="fTakeProfit">Take Profit (TP)</label><input type="number" step="any" id="fTakeProfit" placeholder="Planned target price"></div>';
-  const host=entry.closest('div');if(host&&host.parentElement){host.insertAdjacentElement('afterend',wrap.firstElementChild);host.insertAdjacentElement('afterend',wrap.lastElementChild);}
+  const host=entry.closest('div');if(host&&host.parentElement){const sl=wrap.firstElementChild,tp=wrap.lastElementChild;host.insertAdjacentElement('afterend',sl);sl.insertAdjacentElement('afterend',tp);}
  }
  rr.readOnly=true;rr.title='Calculated automatically from Entry, Stop Loss and Take Profit.';
  rr.placeholder='Auto-calculated from SL and TP';
