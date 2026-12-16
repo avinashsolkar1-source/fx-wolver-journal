@@ -1,0 +1,51 @@
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+
+const source = fs.readFileSync('repair/public/js/csv-import.js', 'utf8');
+const start = source.indexOf('function detectDelimiter(text)');
+const end = source.indexOf('\nasync function preview()', start);
+assert(start >= 0 && end > start, 'CSV scanner source must exist');
+vm.runInThisContext(source.slice(start, end));
+
+class MemoryFile {
+  constructor(bytes) { this.bytes = Buffer.from(bytes); this.size = this.bytes.length; }
+  slice(from, to) {
+    const part = this.bytes.subarray(from, to);
+    return { arrayBuffer: async () => part.buffer.slice(part.byteOffset, part.byteOffset + part.byteLength) };
+  }
+}
+async function parse(bytes, delimiter, encoding='utf-8') {
+  const rows = [];
+  await scanCSV(new MemoryFile(bytes), delimiter, row => { rows.push(row); }, null, encoding);
+  return rows;
+}
+
+(async () => {
+  const basic = 'Date,Symbol,Comment\r\n2026-01-01,EURUSD,"buy, breakout"\r\n2026-01-02,GBPUSD,"said ""hello"""\r\n2026-01-03,USDJPY,"line one\nline two"\r\n';
+  const rows = await parse(Buffer.from(basic), ',');
+  assert.equal(rows.length, 4);
+  assert.deepEqual(rows[1], ['2026-01-01', 'EURUSD', 'buy, breakout']);
+  assert.deepEqual(rows[2], ['2026-01-02', 'GBPUSD', 'said "hello"']);
+  assert.deepEqual(rows[3], ['2026-01-03', 'USDJPY', 'line one\nline two']);
+
+  const utf16 = Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from('Time;Symbol;Profit\r\n2026.01.01;EURUSD;12.5\r\n', 'utf16le')]);
+  const enc = detectCSVEncoding(new Uint8Array(utf16.subarray(0, 8)));
+  assert.equal(enc, 'utf-16le');
+  const rows16 = await parse(utf16, ';', enc);
+  assert.deepEqual(rows16[1], ['2026.01.01', 'EURUSD', '12.5']);
+
+  const prefix = 'Symbol,Comment\nEURUSD,"';
+  const padding = 'x'.repeat(131072 - Buffer.byteLength(prefix) - 1);
+  const boundary = prefix + padding + '",done\r\nGBPUSD,"ok",done\r\n';
+  const rowsBoundary = await parse(Buffer.from(boundary), ',');
+  assert.equal(rowsBoundary.length, 3);
+  assert.equal(rowsBoundary[1][1].length, padding.length);
+  assert.deepEqual(rowsBoundary[2], ['GBPUSD', 'ok', 'done']);
+
+  assert.equal(detectDelimiter('A;B;C\n1;2;3'), ';');
+  assert.equal(detectDelimiter('A\\tB\\tC\n1\\t2\\t3'), '\\t');
+
+  console.log('CSV importer tests passed: quoted fields, escaped quotes, multiline cells, CRLF, UTF-16LE, and 128 KB chunk boundary.');
+})().catch(error => { console.error(error); process.exitCode = 1; });
