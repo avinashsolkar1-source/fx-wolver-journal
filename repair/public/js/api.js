@@ -22,12 +22,25 @@ const supabaseClient = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABA
 });
 function activeUid() { return localStorage.getItem('fxw_active_uid') || 'guest'; }
 let _lastWriteClock = 0;
-async function pullEntries() {
-  const { data, error } = await supabaseClient.rpc('fxw_journal_pull');
-  if (error) throw error;
-  return Array.isArray(data) ? data : [];
+let _journalCache = null, _journalCacheAt = 0, _journalPullInFlight = null;
+const JOURNAL_CACHE_TTL_MS = 1500;
+function invalidateJournalCache() { _journalCache = null; _journalCacheAt = 0; }
+async function pullEntries(options = {}) {
+  if (!options.force && _journalCache && Date.now() - _journalCacheAt < JOURNAL_CACHE_TTL_MS) return _journalCache;
+  if (_journalPullInFlight) return _journalPullInFlight;
+  _journalPullInFlight = (async () => {
+    const { data, error } = await supabaseClient.rpc('fxw_journal_pull');
+    if (error) throw error;
+    if (data != null && !Array.isArray(data)) throw new Error('Cloud journal returned invalid data. Please retry.');
+    const rows = (Array.isArray(data) ? data : []).filter(row => row && typeof row.client_id === 'string')
+      .map(row => ({ ...row, data: row.data && typeof row.data === 'object' && !Array.isArray(row.data) ? row.data : {} }));
+    _journalCache = rows; _journalCacheAt = Date.now();
+    return rows;
+  })();
+  try { return await _journalPullInFlight; } finally { _journalPullInFlight = null; }
 }
 async function pushEntries(entries) {
+  if (!Array.isArray(entries) || entries.length === 0) return;
   const now = Date.now();
   const payload = entries.map(entry => {
     const clientId = String(entry.client_id);
@@ -38,6 +51,7 @@ async function pushEntries(entries) {
   });
   const { error } = await supabaseClient.rpc('fxw_journal_push', { p_entries: payload });
   if (error) throw error;
+  invalidateJournalCache();
 }
 async function pushEntry(clientId, data, deleted = false) {
   await pushEntries([{ client_id: clientId, data, deleted }]);
@@ -74,9 +88,9 @@ const DB = {
   },
   async list(table, uid) {
     const prefix = table + ':';
-    return (await pullEntries())
-      .filter(x => !x.deleted && typeof x.client_id === 'string' && x.client_id.startsWith(prefix))
-      .map(x => ({ ...(x.data || {}), id: String(x.client_id.slice(prefix.length)) }));
+    const rows = await pullEntries();
+    return rows.filter(x => !x.deleted && x.client_id.startsWith(prefix))
+      .map(x => ({ ...(x.data && typeof x.data === 'object' && !Array.isArray(x.data) ? x.data : {}), id: String(x.client_id.slice(prefix.length)) }));
   },
   async put(table, uid, id, data) {
     await pushEntry(table + ':' + String(id), { ...data, id: String(id) });
@@ -98,10 +112,14 @@ const DB = {
   async del(table, uid, id) { await pushEntry(table + ':' + String(id), {}, true); },
   async habits(uid) {
     const entries = await pullEntries();
-    return entries.find(x => x.client_id === 'habits:main' && !x.deleted)?.data || {};
+    const value = entries.find(x => x.client_id === 'habits:main' && !x.deleted)?.data;
+    return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
   },
   async putHabit(uid, day, data) {
-    const h = await this.habits(uid); h[day] = data; await pushEntry('habits:main', h);
+    const current = await this.habits(uid);
+    const h = current && typeof current === 'object' && !Array.isArray(current) ? { ...current } : {};
+    h[String(day)] = data ?? {};
+    await pushEntry('habits:main', h);
   },
   async aiGet(uid, k) {
     const entries = await pullEntries();
@@ -121,7 +139,7 @@ const DB = {
     const targets = entries.filter(x => !x.deleted &&
       (x.client_id.startsWith('journal_trades:') || x.client_id.startsWith('journal_notes:') ||
        x.client_id.startsWith('journal_capsules:') || x.client_id === 'habits:main' || x.client_id.startsWith('ai:')));
-    for (const row of targets) await pushEntry(row.client_id, {}, true);
+    for (let i = 0; i < targets.length; i += 200) await pushEntries(targets.slice(i, i + 200).map(row => ({ client_id: row.client_id, data: {}, deleted: true })));
   }
 };
 const sb = { auth: {
