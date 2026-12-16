@@ -13,6 +13,8 @@ const aliases={
  pnl:['pnl','p&l','profit','net profit','realized pnl','realized p&l','closed pnl','profit/loss','net pnl','result','gross profit','realized profit'],
  commission:['commission','fee','fees','trading fee'],
  swap:['swap','funding','funding fee'],
+ stopLoss:['s/l','sl','stop loss','stoploss','stop price','stop level'],
+ takeProfit:['t/p','tp','take profit','takeprofit','target price','target level'],
  notes:['comment','notes','memo','description','strategy']
 };
 function norm(s){return String(s||'').replace(/^\uFEFF/,'').trim().toLowerCase().replace(/[_-]+/g,' ').replace(/\s+/g,' ');}
@@ -30,7 +32,7 @@ async function parseCSV(text,delimiter){
  return rows;
 }
 function num(v){if(v==null)return null;let s=String(v).trim().replace(/[,$€£₹\s]/g,'');if(!s||s==='-'||s==='—')return null;const par=/^\(.*\)$/.test(s);s=s.replace(/[()]/g,'');const n=Number(s);return Number.isFinite(n)?(par?-n:n):null;}
-function dateValue(v){if(!v)return '';const s=String(v).trim();if(/^\d{4}[-/]\d{1,2}[-/]\d{1,2}/.test(s))return s.replace(' ','T');const d=new Date(s);return Number.isNaN(d.getTime())?s:d.toISOString();}
+function dateValue(v){if(!v)return '';const s=String(v).trim();if(/^\d{4}[-/]\d{1,2}[-/]\d{1,2}/.test(s))return s.replace(/\//g,'-').slice(0,10);const d=new Date(s);return Number.isNaN(d.getTime())?s:d.toISOString().slice(0,10);}
 function findNewTradeForm(){
  const visible=el=>!!(el&&el.getBoundingClientRect().width&&el.getBoundingClientRect().height);
  const dialogs=[...document.querySelectorAll('dialog,[role="dialog"],.modal,.modal-content,.dialog')].filter(visible);
@@ -212,7 +214,7 @@ async function preview(){
 }
 function renderMapping(){
  const box=$('fxwCsvMap');box.hidden=false;
- const fields=[['date','Date / time'],['symbol','Symbol'],['side','Buy / sell'],['entry','Entry price'],['exit','Exit price'],['quantity','Volume / quantity'],['pnl','Profit / loss'],['commission','Commission / fee'],['swap','Swap / funding'],['notes','Comment']];
+ const fields=[['date','Date / time'],['symbol','Symbol'],['side','Buy / sell'],['entry','Entry price'],['exit','Exit price'],['quantity','Volume / quantity'],['stopLoss','Stop Loss'],['takeProfit','Take Profit'],['pnl','Profit / loss'],['commission','Commission / fee'],['swap','Swap / funding'],['notes','Comment']];
  box.innerHTML=fields.map(([k,label])=>'<label>'+label+'<select data-fxw-map="'+k+'"><option value="">Not mapped</option>'+headers.map((h,i)=>'<option value="'+i+'" '+(mapped[k]===String(i)?'selected':'')+'>'+esc(h)+'</option>').join('')+'</select></label>').join('');
  box.querySelectorAll('select').forEach(el=>el.addEventListener('change',()=>{mapped[el.dataset.fxwMap]=el.value;renderPreview();}));
 }
@@ -220,8 +222,10 @@ function mappedRow(row){
  const get=k=>mapped[k]==null||mapped[k]===''?'':String(row[Number(mapped[k])]??'').trim();
  const sideRaw=get('side').toLowerCase();
  const side=/sell|short/.test(sideRaw)?'sell':/buy|long/.test(sideRaw)?'buy':sideRaw;
- const quantity=num(get('quantity')),entry=num(get('entry')),exit=num(get('exit')),pnl=num(get('pnl'));
- return {date:dateValue(get('date')),symbol:get('symbol'),side,type:side,entry,entryPrice:entry,exit,exitPrice:exit,quantity,lotSize:quantity,lots:quantity,volume:quantity,pnl,profit:pnl,netPnl:pnl,commission:num(get('commission')),swap:num(get('swap')),notes:get('notes')};
+ const quantity=num(get('quantity')),entry=num(get('entry')),exit=num(get('exit')),pnl=num(get('pnl')),stopLoss=num(get('stopLoss')),takeProfit=num(get('takeProfit'));
+ const validRR=entry!==null&&stopLoss!==null&&takeProfit!==null&&entry>0&&(side==='sell'?(stopLoss>entry&&takeProfit<entry):(stopLoss<entry&&takeProfit>entry));
+ const rr=validRR?'1:'+(Math.abs(takeProfit-entry)/Math.abs(entry-stopLoss)).toFixed(2):'';
+ return {date:dateValue(get('date')),symbol:get('symbol'),side,type:side,direction:side==='sell'?'Sell':'Buy',entry,entryPrice:entry,exit,exitPrice:exit,quantity,lotSize:quantity,lots:quantity,volume:quantity,size:quantity,pnl,profit:pnl,netPnl:pnl,stopLoss,takeProfit,sl:stopLoss,tp:takeProfit,rr,emotion:'Disciplined',rating:3,session:'',favorite:false,loggedAt:Date.now(),commission:num(get('commission')),swap:num(get('swap')),notes:get('notes')};
 }
 function setFormField(field,value){
  if(value==null||value==='')return false;
@@ -232,7 +236,9 @@ function setFormField(field,value){
   entry:['entry','entry price','open price','price open'],
   exit:['exit','exit price','close price','price close'],
   quantity:['lot size','lots','lot','volume','quantity','qty','size'],
-  pnl:['profit','profit loss','pnl','p&l','net profit','result'],
+  stopLoss:['stop loss','stoploss','s l','sl','stop price'],
+  takeProfit:['take profit','takeprofit','t p','tp','target price'],
+  pnl:['profit','profit loss','pnl','p l','net profit','result'],
   date:['date','time','datetime','open time','trade date','entry date']
  }[field]||[];
  const normField=s=>String(s||'').toLowerCase().replace(/[_-]+/g,' ').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
@@ -241,19 +247,20 @@ function setFormField(field,value){
   const id=normField(el.id),name=normField(el.name),ph=normField(el.placeholder),aria=normField(el.getAttribute('aria-label'));
   const label=el.id?form.querySelector('label[for="'+CSS.escape(el.id)+'"]'):el.closest('label');
   const txt=normField(label?.textContent);
-  return candidates.some(k=>[id,name,ph,aria,txt].some(v=>v===k||v.includes(k)));
+  return candidates.some(k=>{const key=normField(k);return [id,name,ph,aria,txt].some(v=>v===key||v.includes(key));});
  });
  if(!target)return false;
  if(String(target.value||'').trim()&&!target.dataset.fxwCsvAutofilled)return false;
  let next=String(value);
- if(field==='side'){const s=next.toLowerCase();next=/sell|short/.test(s)?'sell':/buy|long/.test(s)?'buy':next;}
+ if(field==='side'){const s=next.toLowerCase();next=/sell|short/.test(s)?'Sell':/buy|long/.test(s)?'Buy':next;}
+ if(target.type==='date'&&field==='date')next=next.slice(0,10);
  target.value=next;target.dataset.fxwCsvAutofilled='1';
  target.dispatchEvent(new Event('input',{bubbles:true}));
  target.dispatchEvent(new Event('change',{bubbles:true}));
  return true;
 }
 function fillNewTradeForm(trade){
- const values={date:trade.date,symbol:trade.symbol,side:trade.side,entry:trade.entry,exit:trade.exit,quantity:trade.quantity,pnl:trade.pnl};
+ const values={date:trade.date,symbol:trade.symbol,side:trade.side,entry:trade.entry,exit:trade.exit,quantity:trade.quantity,stopLoss:trade.stopLoss,takeProfit:trade.takeProfit,pnl:trade.pnl};
  let count=0;for(const [key,value] of Object.entries(values))if(setFormField(key,value))count++;
  return count;
 }
@@ -294,7 +301,7 @@ async function save(){
   await flush();
   // Avoid the full app render here; it reloads the entire journal and may freeze after bulk import.
   if(cancelImport)setStatus('Import paused safely: '+saved.toLocaleString()+' trades saved, '+duplicates.toLocaleString()+' duplicates skipped. Select the same CSV again to resume; saved trades will be skipped.');
-  else{setStatus('Import complete: '+saved.toLocaleString()+' trades added. '+duplicates.toLocaleString()+' duplicates skipped.'+(failed?' '+failed.toLocaleString()+' rows skipped (missing symbol).':''));$('fxwCsvFile').value='';$('fxwCsvTable').innerHTML='';$('fxwCsvMap').hidden=true;parsed=null;activeFile=null;previewRows=[];previewSample=[];}
+  else{setStatus('Import complete: '+saved.toLocaleString()+' trades saved to your journal. '+duplicates.toLocaleString()+' duplicates skipped.'+(failed?' '+failed.toLocaleString()+' rows skipped (missing symbol).':'')+' Refreshing your journal…');$('fxwCsvFile').value='';$('fxwCsvTable').innerHTML='';$('fxwCsvMap').hidden=true;parsed=null;activeFile=null;previewRows=[];previewSample=[];setTimeout(()=>window.location.reload(),900);}
  }catch(e){console.error(e);setStatus('Import stopped after '+saved.toLocaleString()+' trades safely saved: '+(e.message||'Could not save remaining rows.')+'. Your original CSV is still available; retrying will skip already-saved duplicates.',true);}
  finally{button.disabled=!parsed;$('fxwCsvPreview').disabled=false;$('fxwCsvCancel').hidden=true;$('fxwCsvCancel').disabled=false;if(!cancelImport&&parsed)$('fxwCsvProgress').hidden=true;}
 }
