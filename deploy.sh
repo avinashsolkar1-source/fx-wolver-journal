@@ -274,53 +274,74 @@ PY
   fi
 done < <(find public -type f -name '*.html' -print0)
 
-# Add an independent escape hatch before any app/vendor scripts can block startup.
-# If the security intro or a network-dependent script stalls, reveal the auth screen.
+# Add a CSP-compatible startup escape hatch as a same-origin external script.
+# Inline scripts are blocked by repair/public/_headers (script-src has no unsafe-inline).
 python3 - <<'PY'
 import pathlib, re
-for html in pathlib.Path("public").rglob("*.html"):
-    source = html.read_text()
-    rescue = r"""<script id="fxw-startup-rescue">
-(function(){
-  var done=false;
-  function rescue(){
-    if(done) return;
-    var body=document.body;
-    if(!body) return;
-    var text=(body.innerText||body.textContent||'').toLowerCase();
-    var stuck=/securing connection|security connection|connecting securely/.test(text);
-    if(!stuck) return;
-    done=true;
-    var setup=document.getElementById('setupScreen');
-    var auth=document.getElementById('authScreen');
-    var app=document.getElementById('appRoot');
-    if(setup){setup.hidden=true;setup.style.setProperty('display','none','important');}
-    if(app){app.hidden=true;app.style.setProperty('display','none','important');}
-    if(auth){auth.hidden=false;auth.style.setProperty('display','block','important');}
+js = r"""(function(){
+  'use strict';
+  var finished = false, started = Date.now();
+  function reveal(){
+    if(finished || !document.body) return;
+    var bodyText = (document.body.innerText || document.body.textContent || '').toLowerCase();
+    var stuck = /securing connection|security connection|connecting securely/.test(bodyText);
+    if (!stuck) {
+      // Keep checking while the startup splash is present; the wording may be
+      // rendered after the document has first become interactive.
+      if (Date.now() - started < 60000) return;
+      return;
+    }
+    finished = true;
+    var setup = document.getElementById('setupScreen');
+    var auth = document.getElementById('authScreen');
+    var app = document.getElementById('appRoot');
+    if (setup) { setup.hidden = true; setup.style.setProperty('display','none','important'); }
+    if (app) { app.hidden = true; app.style.setProperty('display','none','important'); }
+    if (auth) {
+      auth.hidden = false;
+      auth.style.setProperty('display','block','important');
+      auth.style.setProperty('visibility','visible','important');
+      auth.style.setProperty('opacity','1','important');
+      auth.style.setProperty('position','relative','important');
+      auth.style.setProperty('z-index','2147483000','important');
+    }
     document.querySelectorAll('[id*="splash"],[class*="splash"],[id*="intro"],[class*="intro"]').forEach(function(el){
-      var t=(el.innerText||el.textContent||'').toLowerCase();
-      if(/securing connection|security connection|connecting securely/.test(t)){
-        el.hidden=true;el.style.setProperty('display','none','important');
+      var label = (el.innerText || el.textContent || '').toLowerCase();
+      if (/securing connection|security connection|connecting securely/.test(label)) {
+        el.hidden = true;
+        el.style.setProperty('display','none','important');
+        el.style.setProperty('visibility','hidden','important');
+        el.style.setProperty('pointer-events','none','important');
       }
     });
-    var msg=document.getElementById('authMsg');
-    if(msg){msg.hidden=false;msg.textContent='Startup was interrupted. The page is available now; please try signing in again.';}
+    var msg = document.getElementById('authMsg');
+    if (msg) {
+      msg.hidden = false;
+      msg.textContent = 'Secure startup did not finish. You can sign in again; your cloud journal data has not been deleted.';
+    }
+    if (window.console) console.warn('[FXWOLVER] Startup rescue revealed the sign-in screen.');
+    if (window.clearInterval) window.clearInterval(timer);
   }
-  document.addEventListener('DOMContentLoaded',function(){
-    setTimeout(rescue,8000);
-    setTimeout(rescue,12000);
-    try{new MutationObserver(rescue).observe(document.documentElement,{childList:true,subtree:true,characterData:true});}catch(e){}
-  });
-  setTimeout(rescue,10000);
-})();
-</script>"""
-    if 'id="fxw-startup-rescue"' not in source:
-        updated, count = re.subn(r'</head\s*>', rescue + '\n</head>', source, count=1, flags=re.I)
+  var timer = window.setInterval(reveal, 500);
+  reveal();
+  window.addEventListener('load', reveal, { once:true });
+})();"""
+path = pathlib.Path("public/js/startup-rescue.js")
+path.write_text(js)
+for html in pathlib.Path("public").rglob("*.html"):
+    source = html.read_text()
+    # Remove any earlier inline rescue block if the source archive contains it.
+    source = re.sub(r'<script id="fxw-startup-rescue">[\\s\\S]*?</script>\\s*', '', source, flags=re.I)
+    tag = '<script src="/js/startup-rescue.js?v=csp-safe-startup-20261216"></script>'
+    if 'src="/js/startup-rescue.js' not in source:
+        updated, count = re.subn(r'</head\\s*>', tag + '\\n</head>', source, count=1, flags=re.I)
         if count != 1:
-            raise SystemExit(f"Could not add startup rescue to {html}: head tag missing")
-        html.write_text(updated)
-        print(f"Added independent startup rescue to {html}")
+            raise SystemExit(f"Could not add CSP-safe startup rescue to {html}: head tag missing")
+        source = updated
+    html.write_text(source)
+    print(f"Installed CSP-safe startup rescue in {html}")
 PY
+node --check public/js/startup-rescue.js
 
 # Bust browser caches for the updated app and profile target UI scripts.
 python3 - <<'PY'
