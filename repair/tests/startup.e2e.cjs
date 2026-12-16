@@ -230,10 +230,10 @@ const { chromium } = require('playwright');
     if (!(await authPage.locator('#fxwStudioForm .fxw-studio-progress').count())) throw new Error('Journal completeness meter is missing.');
     const profileCleanup = await authPage.evaluate(() => {
       const scope=document.createElement('section');scope.id='profileModal';
-      scope.innerHTML='<h2>Profile</h2><section id="fxwCsvImport"><div class="fxw-ci-kicker">Trade data import</div><h3>Import trades from CSV</h3><div>⇩ Drop your broker CSV here</div><input id="profileCsvUpload" type="file" accept=".csv"></section><div class="full"><label>Import CSV trade history</label><input id="profileLegacyCsvUpload" type="file" accept=".csv"></div><div class="full"><label>Profile photo</label><input id="profilePhotoUpload" type="file" accept="image/*"></div>';
+      scope.innerHTML='<h2>Profile</h2><section id="fxwCsvImport"><div class="fxw-ci-kicker">Trade data import</div><h3>Import trades from CSV</h3><div>⇩ Drop your broker CSV here</div><input id="profileCsvUpload" type="file" accept=".csv"></section><section class="card" id="legacyImportCard"><div>Trade data import</div><h3>Import trades from CSV</h3><div>⇩ Drop your broker CSV here</div><input id="legacyCardCsv" type="file" accept=".csv"></section><div class="full"><label>Import CSV trade history</label><input id="profileLegacyCsvUpload" type="file" accept=".csv"></div><div class="full"><label>Profile photo</label><input id="profilePhotoUpload" type="file" accept="image/*"></div>';
       document.body.appendChild(scope);
       window.FXWProfileCsvCleanup?.run();
-      return {csv:!!scope.querySelector('#profileCsvUpload')||!!scope.querySelector('#profileLegacyCsvUpload'),photo:!!scope.querySelector('#profilePhotoUpload'),panel:!!scope.querySelector('#fxwCsvImport')};
+      return {csv:!!scope.querySelector('#profileCsvUpload')||!!scope.querySelector('#profileLegacyCsvUpload')||!!scope.querySelector('#legacyCardCsv'),photo:!!scope.querySelector('#profilePhotoUpload'),panel:!!scope.querySelector('#fxwCsvImport')||!!scope.querySelector('#legacyImportCard')};
     });
     if (profileCleanup.csv || profileCleanup.panel || !profileCleanup.photo) throw new Error('Profile CSV cleanup removed the wrong content: ' + JSON.stringify(profileCleanup));
     if (await authPage.locator('#fxwStudioForm input[type="file"]').count()) throw new Error('A file upload control must not appear in the journal writing form.');
