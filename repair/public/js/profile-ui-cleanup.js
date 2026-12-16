@@ -17,12 +17,12 @@ function isProfileContext(node){
  return false;
 }
 function cleanProfileCsvUploads(){
- // Remove the entire uploader card if it was previously mounted in a Profile dialog.
- document.querySelectorAll('#fxwCsvImport').forEach(panel=>{if(isProfileContext(panel))panel.remove();});
- // Also remove older/static variants that render the same Trade data import panel without the current ID.
- document.querySelectorAll('section,article,.card,.panel,.form-group,.form-row').forEach(panel=>{
-  if(!isProfileContext(panel))return;
-  const text=(panel.innerText||panel.textContent||'').replace(/\s+/g,' ').trim();
+ // The only permitted importer location is the dedicated New Trade dialog.
+ document.querySelectorAll('#fxwCsvImport').forEach(panel=>{if(!panel.closest('#dlg'))panel.remove();});
+ // Remove legacy/static copies even when the Profile wrapper has no profile-related ID.
+ document.querySelectorAll('section,article,.card,.panel,.form-group,.form-row,div').forEach(panel=>{
+  if(panel.closest('#dlg')||panel.closest('#fxwStudioOverlay'))return;
+  const text=(panel.innerText||panel.textContent||'').replace(/\\s+/g,' ').trim();
   if(/Trade data import/i.test(text)&&/Import trades from CSV/i.test(text)&&/Drop your broker CSV here/i.test(text))panel.remove();
  });
  document.querySelectorAll('input[type="file"]').forEach(input=>{
