@@ -125,6 +125,14 @@ const { chromium } = require('playwright');
     if (!/at least 8 characters/i.test(signupValidation)) {
       throw new Error('Sign Up submit button did not show its validation message: ' + signupValidation);
     }
+    const desktopButtonWidth = await page.locator('#loginBtn').evaluate(el => {
+      const button = el.getBoundingClientRect();
+      const form = el.closest('form').getBoundingClientRect();
+      return { button: button.width, form: form.width };
+    });
+    if (desktopButtonWidth.button < desktopButtonWidth.form * 0.75) {
+      throw new Error('Login button is not full width: ' + JSON.stringify(desktopButtonWidth));
+    }
     await page.locator('#authTabs button').filter({ hasText: /sign in|login|log in/i }).first().click();
 
     // Prove the real Auth endpoint responds and the login form is wired.
