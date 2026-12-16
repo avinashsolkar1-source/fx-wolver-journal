@@ -198,6 +198,19 @@ for html in pathlib.Path("public").rglob("*.html"):
 PY
 
 
+# Tie every local JavaScript asset to this exact production revision.
+BUILD_ID="${GITHUB_SHA:-local-build}" python3 - <<'PY'
+import os, pathlib, re
+build_id = os.environ.get('BUILD_ID', 'local-build')
+for html in pathlib.Path('public').rglob('*.html'):
+    text = html.read_text()
+    pattern = r'(<script\\b[^>]*\\bsrc=["\\'])(/js/[^"\\'?]+\\.js)(?:\\?[^"\\']*)?(["\\'])'
+    updated, count = re.subn(pattern, lambda m: m.group(1) + m.group(2) + '?v=' + build_id + m.group(3), text, flags=re.I)
+    if count:
+        html.write_text(updated)
+        print(f'Stamped {count} local script URLs in {html} with {build_id}')
+PY
+
 # Guard analytics against malformed dates and prototype-like CSV labels.
 python3 - <<'PY'
 import pathlib
