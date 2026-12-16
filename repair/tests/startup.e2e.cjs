@@ -150,6 +150,61 @@ const { chromium } = require('playwright');
       throw new Error('Supabase Auth endpoint was not reachable from the production browser: ' + authProbe);
     }
 
+    // Exercise a complete authenticated journal boot without touching a real account.
+    // Supabase Auth and RPCs are intercepted with a deterministic test user and
+    // malformed legacy rows, so this covers the exact post-login transition.
+    const authContext = await browser.newContext({ viewport: { width: 1365, height: 900 } });
+    const authPage = await authContext.newPage();
+    const testUserId = '00000000-0000-4000-8000-000000000123';
+    const jwtPart = value => Buffer.from(JSON.stringify(value)).toString('base64url');
+    const testJwt = jwtPart({ alg: 'HS256', typ: 'JWT' }) + '.' +
+      jwtPart({ sub: testUserId, role: 'authenticated', aud: 'authenticated', exp: Math.floor(Date.now()/1000)+3600 }) + '.signature';
+    await authPage.route('**/auth/v1/token**', route => route.fulfill({
+      status: 200, contentType: 'application/json',
+      body: JSON.stringify({
+        access_token: testJwt, token_type: 'bearer', expires_in: 3600,
+        refresh_token: 'fxw-test-refresh-token',
+        user: { id: testUserId, aud: 'authenticated', role: 'authenticated',
+          email: 'fxw-e2e@example.invalid', app_metadata: { provider: 'email', providers: ['email'] },
+          user_metadata: { full_name: 'FXWOLVER E2E' }, created_at: new Date().toISOString() }
+      })
+    }));
+    await authPage.route('**/rest/v1/rpc/**', async route => {
+      const rpc = new URL(route.request().url()).pathname.split('/').pop();
+      let data = null;
+      if (rpc === 'fxw_journal_pull') data = [
+        { client_id: 'journal_trades:legacy-invalid-date', data: {
+          id: 'legacy-invalid-date', date: 'not-a-real-date', symbol: 'constructor',
+          direction: '__proto__', setup: 'toString', session: '__proto__',
+          pnl: 0, tags: [], loggedAt: null
+        } }
+      ];
+      else if (rpc === 'fxw_role') data = 'user';
+      else if (rpc === 'fxw_access_my_entitlement') data = { status: 'none' };
+      else data = null;
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(data) });
+    });
+    const authErrors = [];
+    authPage.on('pageerror', error => authErrors.push(error.message));
+    await authPage.goto('https://fx-wolver-journal.fxwolver.workers.dev/', { waitUntil: 'domcontentloaded', timeout: 30000 });
+    await authPage.waitForFunction(() => !document.querySelector('#authScreen')?.hidden, { timeout: 20000 });
+    await authPage.locator('#lEmail').fill('fxw-e2e@example.invalid');
+    await authPage.locator('#lPass').fill('Mocked-E2E-Password-123');
+    await authPage.locator('#loginBtn').click();
+    await authPage.waitForFunction(() => {
+      const app = document.querySelector('#appRoot');
+      return !!app && !app.hidden && getComputedStyle(app).display !== 'none';
+    }, { timeout: 20000 });
+    const authLayout = await authPage.locator('#loginBtn').evaluate(el => {
+      const b = el.getBoundingClientRect(), f = el.closest('form').getBoundingClientRect();
+      return { buttonWidth: b.width, formWidth: f.width, centerOffset: Math.abs((b.left+b.right-f.left-f.right)/2) };
+    });
+    if (authLayout.buttonWidth < authLayout.formWidth * 0.90 || authLayout.centerOffset > 2) {
+      throw new Error('Login button is not centered and full-width: ' + JSON.stringify(authLayout));
+    }
+    if (authErrors.length) throw new Error('Authenticated journal startup browser errors: ' + authErrors.join(' | '));
+    await authContext.close();
+
     // Verify every local script is tied to this exact deployment and that a
     // second visit (with browser cache populated) still opens the login UI.
     const buildSha = process.env.GITHUB_SHA;
