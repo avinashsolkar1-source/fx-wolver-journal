@@ -167,6 +167,38 @@ path.write_text(source)
 print("Hardened calendar aggregation against malformed and prototype-like date keys.")
 PY
 
+# Prevent malformed legacy trade dates and prototype-like labels from crashing
+# the analytics startup with "Cannot read properties of undefined (reading 'push')".
+python3 - <<'PY'
+import pathlib
+path = pathlib.Path("public/js/app.js")
+source = path.read_text()
+replacements = {
+    "const bySym={};": "const bySym=Object.create(null);",
+    "const bySetup={};": "const bySetup=Object.create(null);",
+    "const bySession={};": "const bySession=Object.create(null);",
+    "const byDir={};": "const byDir=Object.create(null);",
+    "for(const t of all){ if(t.date) byDay[new Date(t.date+'T00:00').getDay()].push(t); }":
+        "for(const t of all){ if(t && t.date){ const day=new Date(String(t.date)+'T00:00').getDay(); if(Number.isInteger(day) && day>=0 && day<7) byDay[day].push(t); } }",
+}
+for old, new in replacements.items():
+    if old not in source:
+        raise SystemExit("Expected analytics safety patch point not found: " + old)
+    source = source.replace(old, new)
+path.write_text(source)
+print("Hardened analytics against invalid dates and prototype-like imported labels.")
+PY
+node --check public/js/app.js
+node - <<'JS'
+const byDay=Array.from({length:7},()=>[]);
+for(const t of [{date:"2026-12-16"},{date:"not-a-date"},{date:""},{date:null}]){
+  if(t && t.date){const day=new Date(String(t.date)+"T00:00").getDay();if(Number.isInteger(day)&&day>=0&&day<7)byDay[day].push(t);}
+}
+if(byDay.reduce((n,x)=>n+x.length,0)!==1)throw new Error("Invalid-date analytics regression test failed");
+for(const key of ["__proto__","constructor","toString"]){const grouped=Object.create(null);(grouped[key]=grouped[key]||[]).push({key});if(grouped[key].length!==1)throw new Error("Prototype-key grouping test failed");}
+console.log("Analytics startup regression tests passed.");
+JS
+
 node --check public/js/app.js
 node - <<'JS'
 const byDate = Object.create(null);
