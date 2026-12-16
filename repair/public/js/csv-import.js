@@ -58,22 +58,16 @@ function isProfileContext(el){
  return false;
 }
 function findNewTradeForm(){
- const visible=el=>!!(el&&el.getBoundingClientRect().width&&el.getBoundingClientRect().height);
- const dialogs=[...document.querySelectorAll('dialog,[role="dialog"],.modal,.modal-content,.dialog')].filter(visible);
- const roots=dialogs.length?dialogs:[document];
- for(const root of roots){
-  if(isProfileContext(root))continue;
-  const forms=[...root.querySelectorAll('form')].filter(visible);
-  for(const form of forms){
-   // Importer belongs only to New Trade; exclude Profile and all journal-writing forms.
-   if(form.closest('#fxwStudioOverlay')||isProfileContext(form))continue;
-   const fields=[...form.querySelectorAll('input,select,textarea')];
-   const hints=fields.map(x=>[x.id,x.name,x.placeholder,x.getAttribute('aria-label')].join(' ')).join(' ').toLowerCase();
-   const labels=(form.innerText||'').toLowerCase();
-   if(/symbol|instrument|entry|price|lot|quantity/.test(hints+' '+labels))return form;
-  }
- }
- return null;
+ // CSV imports are allowed only in the dedicated New Trade dialog (#dlg).
+ const dialog=document.querySelector('#dlg');
+ if(!dialog||!dialog.isConnected||!dialog.getBoundingClientRect().width||!dialog.getBoundingClientRect().height)return null;
+ if(dialog.hidden||dialog.getAttribute('aria-hidden')==='true'||isProfileContext(dialog))return null;
+ const form=dialog.querySelector('form');
+ if(!form||!form.getBoundingClientRect().width||!form.getBoundingClientRect().height)return null;
+ if(form.closest('#fxwStudioOverlay')||isProfileContext(form))return null;
+ const text=(dialog.innerText||dialog.textContent||'').toLowerCase();
+ if(!/new trade|add trade|trade details/.test(text))return null;
+ return form;
 }
 function styles(){if($('fxwCsvStyles'))return;const s=document.createElement('style');s.id='fxwCsvStyles';s.textContent=`
 #fxwCsvImport{margin:14px 0;padding:20px;border:1px solid var(--line,#273449);border-radius:18px;background:linear-gradient(145deg,var(--panel,#111827),var(--bg,#0b1220));box-shadow:0 12px 32px rgba(0,0,0,.16);font:inherit;position:relative;overflow:hidden}
