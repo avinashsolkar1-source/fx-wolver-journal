@@ -54,6 +54,29 @@ async function parse(bytes, delimiter, encoding='utf-8') {
   assert.equal(bulkCount, 108001, 'header plus 108,000 trade rows should be parsed');
   assert(browserYields >= 10, 'large imports must yield control to the browser between chunks');
 
+  // The broker mapper must emit the same fields the journal app renders and saves.
+  const mapperStart = source.indexOf('function mappedRow(row)');
+  const mapperEnd = source.indexOf('\nfunction setFormField', mapperStart);
+  assert(mapperStart >= 0 && mapperEnd > mapperStart, 'mappedRow must exist');
+  const mapperContext = {
+    mapped: {date:'0',symbol:'1',side:'2',quantity:'3',entry:'4',stopLoss:'5',takeProfit:'6',pnl:'7'},
+    num: value => value == null || value === '' ? null : Number(String(value).replace(/[$,\s]/g,'')),
+    dateValue: value => value,
+    Date
+  };
+  vm.runInNewContext(source.slice(mapperStart, mapperEnd) + '\nthis.testMappedRow=mappedRow;', mapperContext);
+  const mappedTrade = mapperContext.testMappedRow(['2026-12-16','EURUSD','BUY','0.20','1.1000','1.0950','1.1100','125']);
+  assert.equal(mappedTrade.direction, 'Buy');
+  assert.equal(mappedTrade.size, 0.2);
+  assert.equal(mappedTrade.entry, 1.1);
+  assert.equal(mappedTrade.stopLoss, 1.095);
+  assert.equal(mappedTrade.takeProfit, 1.11);
+  assert.equal(mappedTrade.rr, '1:2.00');
+  assert.equal(mappedTrade.pnl, 125);
+  const shortTrade = mapperContext.testMappedRow(['2026-12-16','EURUSD','SELL','0.10','1.1000','1.1050','1.0900','50']);
+  assert.equal(shortTrade.direction, 'Sell');
+  assert.equal(shortTrade.rr, '1:2.00');
+
   assert.equal(detectDelimiter('A;B;C\n1;2;3'), ';');
   assert.equal(detectDelimiter('A\tB\tC\n1\t2\t3'), '\t');
 
