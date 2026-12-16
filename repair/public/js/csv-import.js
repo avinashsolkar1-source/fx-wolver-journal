@@ -58,15 +58,13 @@ function isProfileContext(el){
  return false;
 }
 function findNewTradeForm(){
- // CSV imports are allowed only in the dedicated New Trade dialog (#dlg).
+ // The app's #dlg is the dedicated New Trade dialog; never mount into any other form.
  const dialog=document.querySelector('#dlg');
  if(!dialog||!dialog.isConnected||!dialog.getBoundingClientRect().width||!dialog.getBoundingClientRect().height)return null;
  if(dialog.hidden||dialog.getAttribute('aria-hidden')==='true'||isProfileContext(dialog))return null;
  const form=dialog.querySelector('form');
  if(!form||!form.getBoundingClientRect().width||!form.getBoundingClientRect().height)return null;
  if(form.closest('#fxwStudioOverlay')||isProfileContext(form))return null;
- const text=(dialog.innerText||dialog.textContent||'').toLowerCase();
- if(!/new trade|add trade|trade details/.test(text))return null;
  return form;
 }
 function styles(){if($('fxwCsvStyles'))return;const s=document.createElement('style');s.id='fxwCsvStyles';s.textContent=`
