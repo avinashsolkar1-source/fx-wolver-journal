@@ -19,7 +19,7 @@ fi
 sed -i 's/^name = "fxwolver-journal"$/name = "fx-wolver-journal"/' wrangler.toml
 
 # Apply the reviewed cloud-backed frontend over the local-only files in the archive.
-for file in api.js auth.js admin.js plans.js target-chart.js feature-matrix.js csv-import.js csv-worker.js journal-enhancements.js discipline-daily.js; do
+for file in api.js auth.js admin.js plans.js target-chart.js feature-matrix.js csv-import.js csv-worker.js journal-enhancements.js discipline-daily.js discipline-elite.js calendar-control-center.js; do
   if [ ! -f "repair/public/js/$file" ]; then
     echo "Missing repair/public/js/$file"
     exit 1
@@ -217,20 +217,23 @@ path.write_text(text)
 PY
 done < <(find public -type f -name '*.html' -print0)
 
-# Load the daily motivation and five-part Discipline toolkit inside the existing Discipline section.
+# Load Discipline and Calendar enhancements inside the existing sections only.
 while IFS= read -r -d '' html; do
-  if ! grep -q 'src="/js/discipline-daily.js' "$html"; then
-    python3 - "$html" <<'PY'
+  python3 - "$html" <<'PY'
 import pathlib, re, sys
 path = pathlib.Path(sys.argv[1])
 text = path.read_text()
-tag = '<script src="/js/discipline-daily.js"></script>'
-updated, count = re.subn(r'</body\\s*>', tag + '\\n</body>', text, count=1, flags=re.I)
-if count != 1:
-    raise SystemExit(f"Could not safely inject discipline-daily.js into {path}")
-path.write_text(updated)
+scripts = ("discipline-daily.js", "discipline-elite.js", "calendar-control-center.js")
+for filename in scripts:
+    if f'src="/js/{filename}' in text:
+        continue
+    tag = f'<script src="/js/{filename}"></script>'
+    updated, count = re.subn(r'</body\s*>', tag + '\n</body>', text, count=1, flags=re.I)
+    if count != 1:
+        raise SystemExit(f"Could not safely inject {filename} into {path}: closing body tag not found")
+    text = updated
+path.write_text(text)
 PY
-  fi
 done < <(find public -type f -name '*.html' -print0)
 
 # Bust browser caches for the updated app and profile target UI scripts.
@@ -353,7 +356,12 @@ node --check public/js/csv-import.js
 node --check public/js/csv-worker.js
 node --check public/js/journal-enhancements.js
 node --check public/js/discipline-daily.js
+node --check public/js/discipline-elite.js
+node --check public/js/calendar-control-center.js
 grep -q 'src="/js/journal-enhancements.js' public/index.html || { echo "Notes templates script is missing"; exit 1; }
+grep -q 'src="/js/discipline-daily.js' public/index.html || { echo "Daily Discipline script is missing"; exit 1; }
+grep -q 'src="/js/discipline-elite.js' public/index.html || { echo "Discipline Arena script is missing"; exit 1; }
+grep -q 'src="/js/calendar-control-center.js' public/index.html || { echo "Calendar Control Center script is missing"; exit 1; }
 node repair/tests/csv-import.test.cjs
 grep -q 'src="/js/csv-import.js' public/index.html || { echo "CSV importer script is missing from the page"; exit 1; }
 test -f public/js/csv-worker.js || { echo "CSV parsing worker is missing"; exit 1; }
