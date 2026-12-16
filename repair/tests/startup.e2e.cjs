@@ -37,21 +37,22 @@ const { chromium } = require('playwright');
     if (!domReady) {
       const variants = [];
       for (const variant of [
-        { name: 'javascript-disabled', js: false },
-        { name: 'intro.js', block: 'intro.js' },
-        { name: 'supabase.js', block: 'supabase.js' },
-        { name: 'config.js', block: 'config.js' },
-        { name: 'api.js', block: 'api.js' },
-        { name: 'app.js', block: 'app.js' },
-        { name: 'auth.js', block: 'auth.js' }
+        { name: 'all-scripts-blocked', allow: [] },
+        { name: 'only-intro', allow: ['intro.js'] },
+        { name: 'only-auth', allow: ['auth.js'] },
+        { name: 'only-app', allow: ['app.js'] },
+        { name: 'intro-plus-auth', allow: ['intro.js','auth.js'] },
+        { name: 'app-plus-intro', allow: ['app.js','intro.js'] },
+        { name: 'supabase-stack', allow: ['supabase.js','config.js','api.js'] },
+        { name: 'app-auth-intro', allow: ['app.js','auth.js','intro.js'] }
       ]) {
-        const context = await browser.newContext({ javaScriptEnabled: variant.js !== false });
+        const context = await browser.newContext();
         const probe = await context.newPage();
-        if (variant.block) {
-          await probe.route('**/js/' + variant.block, route =>
-            route.fulfill({ status: 200, contentType: 'application/javascript', body: '/* temporarily skipped for diagnosis */' })
-          );
-        }
+        await probe.route('**/js/**', route => {
+          const name = new URL(route.request().url()).pathname.split('/').pop();
+          if (variant.allow.includes(name)) return route.continue();
+          return route.fulfill({ status: 200, contentType: 'application/javascript', body: '/* blocked for isolation test */' });
+        });
         let reached = false, probeError = null;
         try {
           await probe.goto('https://fx-wolver-journal.fxwolver.workers.dev/', { waitUntil: 'commit', timeout: 12000 });
