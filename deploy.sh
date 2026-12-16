@@ -83,7 +83,9 @@ fi
 cp supabase-config.js public/js/config.js
 cp repair/public/_headers public/_headers
 # Stamp every served asset with the exact source revision for production smoke tests.
-BUILD_ID="${GITHUB_SHA:-local-build}" python3 - <<'PY'
+BUILD_ID="${GITHUB_SHA:-local-build}"
+export BUILD_ID
+python3 - <<'PY'
 import os, pathlib
 path = pathlib.Path('public/_headers')
 text = path.read_text()
@@ -94,6 +96,30 @@ build_id = os.environ.get('BUILD_ID', 'local-build')
 text = text.replace(marker, marker + f'  X-FXW-Build-ID: {build_id}\n', 1)
 path.write_text(text)
 print(f'Stamped production build ID: {build_id}')
+PY
+
+# Set the build marker at the Worker response layer as well as the static asset headers.
+python3 - <<'PY'
+import os, pathlib
+path = pathlib.Path("worker.js")
+source = path.read_text()
+needle = "    return env.ASSETS.fetch(request);"
+replacement = """    const response = await env.ASSETS.fetch(request);
+    const headers = new Headers(response.headers);
+    headers.set("X-FXW-Build-ID", os.environ.get("BUILD_ID", "local-build"));
+    return new Response(response.body, {
+      status: response.status,
+      statusText: response.statusText,
+      headers
+    });"""
+if needle not in source:
+    raise SystemExit("Expected Worker asset response line was not found")
+source = source.replace(needle, replacement, 1)
+# The Worker source is JavaScript, so replace the temporary Python expression with a literal build ID.
+replacement = replacement.replace('os.environ.get("BUILD_ID", "local-build")', '"' + os.environ.get("BUILD_ID", "local-build") + '"')
+source = source.replace('headers.set("X-FXW-Build-ID", os.environ.get("BUILD_ID", "local-build"));', 'headers.set("X-FXW-Build-ID", "' + os.environ.get("BUILD_ID", "local-build") + '");')
+path.write_text(source)
+print("Stamped Worker responses with the exact build ID.")
 PY
 
 # Load the Supabase browser SDK before config.js, api.js, and auth.js.
