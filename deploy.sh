@@ -204,7 +204,7 @@ import os, pathlib, re
 build_id = os.environ.get('BUILD_ID', 'local-build')
 for html in pathlib.Path('public').rglob('*.html'):
     text = html.read_text()
-    pattern = r'(<script\\b[^>]*\\bsrc=")(/js/[^"?]+\\.js)(?:\\?[^"]*)?(")'
+    pattern = r'(<script\b[^>]*\bsrc=")(/js/[^"?]+\.js)(?:\?[^"]*)?(")'
     updated, count = re.subn(pattern, lambda m: m.group(1) + m.group(2) + '?v=' + build_id + m.group(3), text, flags=re.I)
     if count:
         html.write_text(updated)
