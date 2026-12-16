@@ -159,9 +159,10 @@ for html in pathlib.Path("public").rglob("*.html"):
     changed = False
     for filename, version in (
         ("app.js", "weekly-report-en-20261213"),
+        ("auth.js", "session-safe-startup-20261216"),
         ("api.js", "journal-batch-save-20261216"),
         ("target-chart.js", "profile-target-position-fix-20261213"),
-        ("csv-import.js", "broker-csv-no-microtask-starve-20261216"),
+        ("csv-import.js", "broker-csv-session-safe-20261216"),
         ("screenshot-import.js", "screenshot-ocr-stream-20261216"),
     ):
         pattern = rf'src="/js/{re.escape(filename)}(?:\?[^"]*)?"'
@@ -186,6 +187,7 @@ node --check public/js/target-chart.js
 node --check public/js/feature-matrix.js
 node --check public/js/csv-import.js
 node --check public/js/screenshot-import.js
+node repair/tests/csv-import.test.cjs
 grep -q 'src="/js/admin.js"' public/index.html || {
   echo "Admin controller script was not added to public/index.html"
   exit 1
