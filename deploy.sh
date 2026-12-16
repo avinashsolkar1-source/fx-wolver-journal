@@ -171,8 +171,8 @@ python3 - <<'PY'
 import pathlib, re
 for path in pathlib.Path("public").rglob("*.html"):
     source = path.read_text()
-    source = re.sub(r'<link[^>]+href="https://fonts\\.googleapis\\.com/css[^"]*"[^>]*>\\s*', '', source, flags=re.I)
-    source = re.sub(r'<link[^>]+rel="preconnect"[^>]+href="https://fonts\\.googleapis\\.com"[^>]*>\\s*', '', source, flags=re.I)
+    source = re.sub(r'<link[^>]+href="https://fonts\.googleapis\\.com/css[^"]*"[^>]*>\s*', '', source, flags=re.I)
+    source = re.sub(r'<link[^>]+rel="preconnect"[^>]+href="https://fonts\.googleapis\\.com"[^>]*>\s*', '', source, flags=re.I)
     path.write_text(source)
 print("Removed external Google Fonts requests from the page startup path.")
 PY
