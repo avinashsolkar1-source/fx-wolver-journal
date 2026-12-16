@@ -109,6 +109,24 @@ const { chromium } = require('playwright');
       throw new Error('Startup rescue incorrectly reports that the loaded Supabase SDK is missing.');
     }
 
+    // Verify the Sign Up tab and submit button really invoke the form handler.
+    const signupTab = page.locator('#authTabs button').filter({ hasText: /sign up|signup|register|create account/i }).first();
+    await signupTab.click();
+    await page.locator('#sName').fill('Startup Probe');
+    await page.locator('#sEmail').fill('fxw-signup-probe@example.invalid');
+    await page.locator('#sPass').fill('short7');
+    await page.locator('#sPass2').fill('short7');
+    await page.locator('#signupForm button[type="submit"]').first().click();
+    await page.waitForFunction(() => {
+      const message = document.querySelector('#authMsg');
+      return !!message && !message.hidden && /at least 8 characters/i.test(message.textContent);
+    }, { timeout: 10000 });
+    const signupValidation = await page.locator('#authMsg').innerText();
+    if (!/at least 8 characters/i.test(signupValidation)) {
+      throw new Error('Sign Up submit button did not show its validation message: ' + signupValidation);
+    }
+    await page.locator('#authTabs button').filter({ hasText: /sign in|login|log in/i }).first().click();
+
     // Prove the real Auth endpoint responds and the login form is wired.
     // This uses a reserved .invalid address and does not touch a real account.
     await page.locator('#lEmail').fill('fxw-startup-probe@example.invalid');
