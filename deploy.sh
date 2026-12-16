@@ -41,59 +41,6 @@ path.write_text(html)
 print("Removed Monthly profit goal from Profile dialog.")
 PY
 
-# Restore the full-width primary auth buttons without changing the original page design.
-python3 - <<'PY'
-import pathlib, re
-path = pathlib.Path("public/index.html")
-html = path.read_text()
-css = """
-/* FXWOLVER auth layout repair: keep primary actions full-width on desktop and mobile. */
-#loginForm[hidden],
-#signupForm[hidden] {
-  display: none !important;
-}
-#loginForm,
-#signupForm {
-  display: flex !important;
-  flex-direction: column !important;
-  align-items: stretch !important;
-  justify-content: flex-start !important;
-  width: 100% !important;
-  min-width: 0 !important;
-  box-sizing: border-box !important;
-}
-#loginForm > *,
-#signupForm > * {
-  width: 100% !important;
-  min-width: 0 !important;
-  box-sizing: border-box !important;
-}
-#loginForm #loginBtn,
-#signupForm button[type="submit"] {
-  display: block !important;
-  width: 100% !important;
-  min-width: 0 !important;
-  max-width: none !important;
-  box-sizing: border-box !important;
-  float: none !important;
-  justify-self: stretch !important;
-  grid-column: 1 / -1 !important;
-  margin-inline: 0 !important;
-  position: relative !important;
-  left: auto !important;
-  right: auto !important;
-  transform: none !important;
-}
-"""
-if "FXWOLVER auth layout repair" not in html:
-    # Some original archive builds omit a closing head tag; put the style in body.
-    if "</body>" not in html.lower():
-        raise SystemExit("Could not insert auth button layout repair into index.html: closing body tag missing")
-    html = re.sub(r"</body>", lambda _: "<style>\\n" + css + "\\n</style>\\n</body>", html, count=1, flags=re.I)
-path.write_text(html)
-print("Restored full-width Login and Create Account buttons.")
-PY
-
 # Align the app's existing feature gates with the public Basic / Pro / Premium plans.
 python3 - <<'PY'
 import pathlib
@@ -158,81 +105,6 @@ path.write_text(source)
 print("Integrated saved stop/target prices, note types and ten daily discipline habits.")
 PY
 
-# Guard calendar aggregation against prototype-key collisions in imported/legacy dates.
-# A date like "constructor" or "__proto__" must never resolve to Object.prototype.
-python3 - <<'PY'
-import pathlib
-path = pathlib.Path("public/js/app.js")
-source = path.read_text()
-old = """  const byDate = {};
-  for(const t of trades){ (byDate[t.date]=byDate[t.date]||{trades:[],notes:[]}).trades.push(t); }
-  for(const n of notes){ (byDate[n.date]=byDate[n.date]||{trades:[],notes:[]}).notes.push(n); }"""
-new = """  const byDate = Object.create(null);
-  for(const t of (Array.isArray(trades) ? trades : [])){
-    const key = String(t?.date ?? '');
-    const day = byDate[key] || (byDate[key] = {trades:[],notes:[]});
-    if (!Array.isArray(day.trades)) day.trades = [];
-    day.trades.push(t);
-  }
-  for(const n of (Array.isArray(notes) ? notes : [])){
-    const key = String(n?.date ?? '');
-    const day = byDate[key] || (byDate[key] = {trades:[],notes:[]});
-    if (!Array.isArray(day.notes)) day.notes = [];
-    day.notes.push(n);
-  }"""
-if old not in source:
-    raise SystemExit("Calendar aggregation source did not match; refusing an unsafe patch.")
-source = source.replace(old, new, 1)
-path.write_text(source)
-print("Hardened calendar aggregation against malformed and prototype-like date keys.")
-PY
-
-# Prevent malformed legacy trade dates and prototype-like labels from crashing
-# the analytics startup with "Cannot read properties of undefined (reading 'push')".
-python3 - <<'PY'
-import pathlib
-path = pathlib.Path("public/js/app.js")
-source = path.read_text()
-replacements = {
-    "const bySym={};": "const bySym=Object.create(null);",
-    "const bySetup={};": "const bySetup=Object.create(null);",
-    "const bySession={};": "const bySession=Object.create(null);",
-    "const byDir={};": "const byDir=Object.create(null);",
-    "for(const t of all){ if(t.date) byDay[new Date(t.date+'T00:00').getDay()].push(t); }":
-        "for(const t of all){ if(t && t.date){ const day=new Date(String(t.date)+'T00:00').getDay(); if(Number.isInteger(day) && day>=0 && day<7) byDay[day].push(t); } }",
-}
-for old, new in replacements.items():
-    if old not in source:
-        raise SystemExit("Expected analytics safety patch point not found: " + old)
-    source = source.replace(old, new)
-path.write_text(source)
-print("Hardened analytics against invalid dates and prototype-like imported labels.")
-PY
-node --check public/js/app.js
-node - <<'JS'
-const byDay=Array.from({length:7},()=>[]);
-for(const t of [{date:"2026-12-16"},{date:"not-a-date"},{date:""},{date:null}]){
-  if(t && t.date){const day=new Date(String(t.date)+"T00:00").getDay();if(Number.isInteger(day)&&day>=0&&day<7)byDay[day].push(t);}
-}
-if(byDay.reduce((n,x)=>n+x.length,0)!==1)throw new Error("Invalid-date analytics regression test failed");
-for(const key of ["__proto__","constructor","toString"]){const grouped=Object.create(null);(grouped[key]=grouped[key]||[]).push({key});if(grouped[key].length!==1)throw new Error("Prototype-key grouping test failed");}
-console.log("Analytics startup regression tests passed.");
-JS
-
-node --check public/js/app.js
-node - <<'JS'
-const byDate = Object.create(null);
-for (const date of ["2026-12-16", "constructor", "__proto__", "toString", ""]) {
-  const day = byDate[date] || (byDate[date] = {trades:[], notes:[]});
-  if (!Array.isArray(day.trades)) day.trades = [];
-  day.trades.push({date});
-}
-if (Object.keys(byDate).length !== 5 || Object.values(byDate).some(x => !Array.isArray(x.trades))) {
-  throw new Error("Calendar aggregation regression test failed");
-}
-console.log("Calendar aggregation regression tests passed for normal and prototype-like dates.");
-JS
-
 # The page already loads /js/config.js; publish the root config at that exact path.
 if [ ! -f "supabase-config.js" ]; then
   echo "Missing supabase-config.js in repository root."
@@ -241,80 +113,10 @@ fi
 cp supabase-config.js public/js/config.js
 cp repair/public/_headers public/_headers
 
-# Static Assets normally short-circuit the Worker. Run the Worker first so its
-# HTML cache-bypass and Supabase CSP headers are applied to the actual page.
-python3 - <<'PY'
-import pathlib
-path = pathlib.Path("wrangler.toml")
-lines = path.read_text().splitlines()
-try:
-    section = lines.index("[assets]")
-except ValueError:
-    raise SystemExit("Wrangler assets section is missing")
-end = next((i for i in range(section + 1, len(lines)) if lines[i].startswith("[")), len(lines))
-found = next((i for i in range(section + 1, end) if lines[i].strip().startswith("run_worker_first")), None)
-if found is None:
-    lines.insert(section + 1, "run_worker_first = true")
-else:
-    lines[found] = "run_worker_first = true"
-path.write_text("\n".join(lines) + "\n")
-print("Enabled Worker-first routing for static assets.")
-PY
-
-# Put the build identity and critical HTML response policy at the Worker
-# boundary. This bypasses stale edge HTML and guarantees the browser CSP
-# permits the configured Supabase Auth/API origin.
-python3 - <<'PY'
-import os, pathlib
-path = pathlib.Path("worker.js")
-source = path.read_text()
-old = "    return env.ASSETS.fetch(request);"
-build = os.environ.get("GITHUB_SHA") or "local-build"
-new = f'''    const isHtml = url.pathname === "/" || url.pathname === "/index.html" || url.pathname.toLowerCase().endsWith(".html");
-    const assetUrl = new URL(request.url);
-    if (isHtml) assetUrl.searchParams.set("__fxw_build", "{build}");
-    const assetResponse = await env.ASSETS.fetch(isHtml ? new Request(assetUrl.toString(), request) : request);
-    if (!isHtml) return assetResponse;
-    const headers = new Headers(assetResponse.headers);
-    headers.set("Cache-Control", "no-store, max-age=0, must-revalidate");
-    headers.set("CDN-Cache-Control", "no-store");
-    headers.set("Cloudflare-CDN-Cache-Control", "no-store");
-    headers.set("X-FXW-Build-ID", "{build}");
-    headers.set("Content-Security-Policy", "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://fcrecppoehnllmprnoxu.supabase.co wss://fcrecppoehnllmprnoxu.supabase.co; frame-ancestors 'none'; base-uri 'self'; form-action 'self'");
-    return new Response(assetResponse.body, {{ status: assetResponse.status, statusText: assetResponse.statusText, headers }});'''
-if source.count(old) != 1:
-    raise SystemExit("Expected Worker static asset response point exactly once")
-path.write_text(source.replace(old, new, 1))
-print("Installed Worker-level HTML cache bypass, build identity, and Supabase CSP.")
-PY
-node --input-type=module --check < worker.js
-
-
-# Publish Supabase's browser bundle locally so a third-party CDN outage cannot
-# block HTML parsing or leave the startup splash above the login form.
-SDK_FILE="node_modules/@supabase/supabase-js/dist/umd/supabase.js"
-if [ ! -f "$SDK_FILE" ]; then
-  echo "Missing local Supabase browser SDK at $SDK_FILE"
-  exit 1
-fi
-cp "$SDK_FILE" public/js/supabase.js
-
-# Remove the render-blocking Google Fonts stylesheet from the critical startup path.
-# The UI has system-font fallbacks; a third-party font outage must not block login.
-python3 - <<'PY'
-import pathlib, re
-for path in pathlib.Path("public").rglob("*.html"):
-    source = path.read_text()
-    source = re.sub(r'<link[^>]+href="https://fonts\.googleapis\.com/css[^"]*"[^>]*>\s*', '', source, flags=re.I)
-    source = re.sub(r'<link[^>]+rel="preconnect"[^>]+href="https://fonts\.googleapis\.com"[^>]*>\s*', '', source, flags=re.I)
-    path.write_text(source)
-print("Removed external Google Fonts requests from the page startup path.")
-PY
-
-# Load the locally hosted Supabase SDK before config.js, api.js, and auth.js.
+# Load the Supabase browser SDK before config.js, api.js, and auth.js.
 while IFS= read -r -d '' html; do
-  if grep -q 'src="/js/config.js"' "$html" && ! grep -q 'src="/js/supabase.js"' "$html"; then
-    sed -i 's#<script src="/js/config.js"></script>#<script src="/js/supabase.js"></script><script src="/js/config.js"></script>#' "$html"
+  if grep -q 'src="/js/config.js"' "$html" && ! grep -q 'supabase-js' "$html"; then
+    sed -i 's#<script src="/js/config.js"></script>#<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="/js/config.js"></script>#' "$html"
   fi
   # Load the admin controller after the existing app/auth scripts have been defined.
   if grep -q 'src="/js/app.js"' "$html" && ! grep -q 'src="/js/admin.js"' "$html"; then
@@ -429,103 +231,6 @@ PY
   fi
 done < <(find public -type f -name '*.html' -print0)
 
-# Add a CSP-compatible startup escape hatch as a same-origin external script.
-# Inline scripts are blocked by repair/public/_headers (script-src has no unsafe-inline).
-python3 - <<'PY'
-import pathlib, re
-js = r"""(function(){
-  'use strict';
-  var revealed = false;
-  function reveal(){
-    if(revealed || !document.body) return;
-    var auth = document.getElementById('authScreen');
-    if (!auth) return;
-    revealed = true;
-    var setup = document.getElementById('setupScreen');
-    var app = document.getElementById('appRoot');
-    if (setup) { setup.hidden = true; setup.style.setProperty('display','none','important'); }
-    if (app) { app.hidden = true; app.style.setProperty('display','none','important'); }
-    // Do not wait for any text, vendor bundle, Supabase request, or FXIntro callback.
-    for (var node = auth; node && node !== document.body; node = node.parentElement) {
-      node.hidden = false;
-      node.removeAttribute('hidden');
-      node.style.setProperty('visibility','visible','important');
-      if (node !== auth) node.style.setProperty('display','block','important');
-    }
-    auth.hidden = false;
-    auth.removeAttribute('hidden');
-    auth.style.setProperty('display','block','important');
-    auth.style.setProperty('visibility','visible','important');
-    auth.style.setProperty('opacity','1','important');
-    auth.style.setProperty('position','fixed','important');
-    auth.style.setProperty('inset','0','important');
-    auth.style.setProperty('overflow','auto','important');
-    auth.style.setProperty('z-index','2147483647','important');
-    // Hide the blocking splash synchronously. FXIntro.hideSplash() waits on an
-    // animation promise and can fail before resolving if a canvas/context errors.
-    var splash = document.getElementById('splash');
-    if (splash) {
-      splash.classList.add('hide');
-      splash.hidden = true;
-      splash.style.setProperty('display','none','important');
-      splash.style.setProperty('visibility','hidden','important');
-      splash.style.setProperty('opacity','0','important');
-      splash.style.setProperty('pointer-events','none','important');
-    }
-    var msg = document.getElementById('authMsg');
-    if (msg && (!window.supabase || typeof window.supabase.createClient !== 'function' || !window.FXW_CONFIG || !window.FXW_CONFIG.SUPABASE_URL || !window.FXW_CONFIG.SUPABASE_ANON_KEY)) {
-      msg.hidden = false;
-      msg.textContent = 'Secure sign-in service did not load. Check your connection and reload this page.';
-    }
-    if (window.console) console.warn('[FXWOLVER] Forced sign-in screen visible after startup delay.');
-    window.clearInterval(timer);
-  }
-  var timer = window.setInterval(function(){ if (Date.now() - started >= 5000) reveal(); }, 500);
-  var started = Date.now();
-  window.addEventListener('load', function(){ if (Date.now() - started >= 5000) reveal(); });
-})();"""
-path = pathlib.Path("public/js/startup-rescue.js")
-path.write_text(js)
-for html in pathlib.Path("public").rglob("*.html"):
-    source = html.read_text()
-    # Remove any earlier inline rescue block if the source archive contains it.
-    source = re.sub(r'<script id="fxw-startup-rescue">[\s\S]*?</script>\s*', '', source, flags=re.I)
-    tag = '<script async src="/js/startup-rescue.js?v=csp-safe-startup-20261216"></script>'
-    source = re.sub(r'<script\b[^>]*src="/js/startup-rescue\.js[^"]*"[^>]*></script>\s*', '', source, flags=re.I)
-    updated, count = re.subn(r'(<head\b[^>]*>)', r'\1' + tag + '\n', source, count=1, flags=re.I)
-    if count != 1:
-        raise SystemExit(f"Could not add async CSP-safe startup rescue to {html}: head tag missing")
-    source = updated
-    html.write_text(source)
-    print(f"Installed CSP-safe startup rescue in {html}")
-PY
-node --check public/js/startup-rescue.js
-# Startup smoke checks: the login UI and the rescue must exist in the final assets.
-python3 - <<'PY'
-from pathlib import Path
-html = Path("public/index.html").read_text()
-rescue = Path("public/js/startup-rescue.js").read_text()
-for token in ('id="splash"', 'id="authScreen"', 'id="loginForm"', 'id="loginBtn"'):
-    if token not in html:
-        raise SystemExit("Startup smoke check failed: missing " + token)
-for token in ("getElementById('authScreen')", "getElementById('splash')", "display','none','important'", "2147483647"):
-    if token not in rescue:
-        raise SystemExit("Startup rescue smoke check failed: missing " + token)
-if 'src="/js/startup-rescue.js' not in html:
-    raise SystemExit("Startup rescue script is not referenced by index.html")
-if 'fonts.googleapis.com' in html:
-    raise SystemExit("External Google Fonts must not block the startup path")
-if 'src="/js/supabase.js"></script><script src="/js/config.js"' not in html:
-    raise SystemExit("Locally hosted Supabase SDK must load before config.js")
-if "!window.supabaseClient" in rescue:
-    raise SystemExit("Startup rescue must not check a non-existent window.supabaseClient global")
-if "typeof window.supabase.createClient !== 'function'" not in rescue:
-    raise SystemExit("Startup rescue must verify the actual Supabase SDK API")
-if "cdn.jsdelivr.net/npm/@supabase/supabase-js" in html:
-    raise SystemExit("Blocking external Supabase CDN reference must not remain")
-print("Startup smoke checks passed: splash can be hidden and sign-in form is present.")
-PY
-
 # Bust browser caches for the updated app and profile target UI scripts.
 python3 - <<'PY'
 import pathlib, re
@@ -533,9 +238,8 @@ for html in pathlib.Path("public").rglob("*.html"):
     text = html.read_text()
     changed = False
     for filename, version in (
-        ("supabase.js", "local-supabase-sdk-20261216"),
         ("app.js", "weekly-report-en-20261213"),
-        ("auth.js", "session-safe-startup-rescue-20261216"),
+        ("auth.js", "session-safe-startup-20261216"),
         ("api.js", "journal-batch-200-20261216"),
         ("target-chart.js", "profile-target-position-fix-20261213"),
         ("csv-import.js", "broker-csv-final-20261216"),
@@ -557,31 +261,7 @@ for html in pathlib.Path("public").rglob("*.html"):
         print(f"Updated cache-busting script URLs in {html}")
 PY
 
-# Give every local script a commit-specific URL. This is critical for the startup
-# rescue: reusing a fixed query string lets mobile browsers keep an obsolete
-# rescue script even after the Worker has been redeployed.
-python3 - <<'PY'
-import os, pathlib, re, time
-build = os.environ.get("GITHUB_SHA") or str(int(time.time()))
-for html in pathlib.Path("public").rglob("*.html"):
-    source = html.read_text()
-    source, count = re.subn(
-        r'(src="/js/[^"?]+[.]js)(?:[?][^"]*)?"',
-        lambda match: match.group(1) + "?v=" + build + '"',
-        source,
-        flags=re.I,
-    )
-    if count:
-        html.write_text(source)
-        print(f"Applied build cache key {build} to {count} local scripts in {html}")
-PY
-
 # Fail safely if the public JavaScript is invalid or the admin controller was not included.
-grep -q 'run_worker_first = true' wrangler.toml || { echo "Worker-first asset routing is disabled"; exit 1; }
-grep -q 'X-FXW-Build-ID' worker.js || { echo "Worker build identity header is missing"; exit 1; }
-grep -q 'Cloudflare-CDN-Cache-Control' worker.js || { echo "Worker HTML cache policy is missing"; exit 1; }
-grep -q 'connect-src.*fcrecppoehnllmprnoxu.supabase.co' worker.js || { echo "Worker CSP does not allow Supabase"; exit 1; }
-
 node --check public/js/api.js
 node --check public/js/auth.js
 node --check public/js/admin.js
@@ -604,7 +284,7 @@ grep -q "takeProfit: document.getElementById('fTakeProfit')" public/js/app.js ||
 grep -q "Waited for high-quality setups" public/js/app.js || { echo "Ten-item discipline checklist is missing"; exit 1; }
 grep -q "type:document.getElementById('nType')" public/js/app.js || { echo "Journal note type is not persisted"; exit 1; }
 
-grep -Eq 'src="/js/admin[.]js([?"]|$)' public/index.html || {
+grep -q 'src="/js/admin.js"' public/index.html || {
   echo "Admin controller script was not added to public/index.html"
   exit 1
 }

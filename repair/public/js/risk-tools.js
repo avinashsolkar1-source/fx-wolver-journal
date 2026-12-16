@@ -77,7 +77,5 @@ function addRiskLab(){
 }
 function init(){styles();addTradeFields();addRiskLab();}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
-// The journal form and dashboard are static in index.html. A document-wide
-// MutationObserver here re-ran DOM enhancement code for every other widget's
-// insertion and could starve DOMContentLoaded on slower browsers. One init is enough.
+const mo=new MutationObserver(()=>{addTradeFields();addRiskLab();});if(document.documentElement)mo.observe(document.documentElement,{childList:true,subtree:true});
 })();
