@@ -3,7 +3,7 @@
 'use strict';
 const $=id=>document.getElementById(id);
 const key='fxw-discipline-elite-v1';
-const dateKey=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');};
+const dateKey=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');};\nconst weekKey=()=>{const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7));return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
 const read=()=>{try{return JSON.parse(localStorage.getItem(key)||'{}')}catch(_){return {}}};
 const write=v=>{try{localStorage.setItem(key,JSON.stringify(v))}catch(_){}};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -38,8 +38,8 @@ function mount(){
  $('fxwSaveSession').onclick=()=>saveDay({plan:$('fxwSessionPlan').value});
  const challenge='For 5 sessions this week, wait for your exact setup and record why you entered or stayed out.';
  $('fxwChallenge').textContent=challenge;
- $('fxwChallengeDone').onclick=()=>{const s=read(),wk=today.slice(0,8);s['challenge-'+wk]=Array.from(new Set([...(s['challenge-'+wk]||[]),today]));write(s);$('fxwChallengeStatus').textContent=(s['challenge-'+wk].length)+'/5 sessions completed';};
- const week=state['challenge-'+today.slice(0,8)]||[];$('fxwChallengeStatus').textContent=week.length+'/5 sessions completed';
+ $('fxwChallengeDone').onclick=()=>{const s=read(),wk=weekKey();s['challenge-'+wk]=Array.from(new Set([...(s['challenge-'+wk]||[]),today]));write(s);$('fxwChallengeStatus').textContent=(s['challenge-'+wk].length)+'/5 sessions completed';};
+ const week=state['challenge-'+weekKey()]||[];$('fxwChallengeStatus').textContent=week.length+'/5 sessions completed';
  const days=Object.keys(state).filter(k=>/^\d{4}-\d\d-\d\d$/.test(k)&&state[k]?.noTrade).length;
  const streak=Number(document.querySelector('#fxwDisciplineDaily [data-streak]')?.textContent.match(/\d+/)?.[0]||0);
  const badges=[['First step',streak>=1],['7-day warrior',streak>=7],['30-day machine',streak>=30],['Patient trader',days>=3],['Risk guardian',Object.values(state).filter(x=>x?.riskCap).length>=7]];
