@@ -19,7 +19,7 @@ fi
 sed -i 's/^name = "fxwolver-journal"$/name = "fx-wolver-journal"/' wrangler.toml
 
 # Apply the reviewed cloud-backed frontend over the local-only files in the archive.
-for file in api.js auth.js admin.js plans.js target-chart.js feature-matrix.js csv-import.js csv-worker.js journal-enhancements.js discipline-daily.js discipline-elite.js calendar-control-center.js trading-life-studio.js profile-ui-cleanup.js; do
+for file in api.js auth.js admin.js plans.js target-chart.js feature-matrix.js csv-import.js csv-worker.js journal-enhancements.js discipline-daily.js discipline-elite.js calendar-control-center.js trading-life-studio.js profile-ui-cleanup.js screenshot-import.js edge-desk.js; do
   if [ ! -f "repair/public/js/$file" ]; then
     echo "Missing repair/public/js/$file"
     exit 1
