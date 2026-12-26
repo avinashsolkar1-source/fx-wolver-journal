@@ -134,3 +134,12 @@ jobs:
           grep -n -E 'SUPABASE_URL|SUPABASE_ANON_KEY|createClient|throw new Error|supabase-js' /tmp/fxw/public/js/config.js /tmp/fxw/public/js/api.js /tmp/fxw/public/index.html 2>/dev/null | head -120 || true
           echo "=== DEPLOY SCRIPT ==="
           sed -n '1,240p' deploy.sh
+
+          echo "=== SCREENSHOT / IMAGE FIELD FULL SOURCE CONTEXT ==="
+          grep -R -n -i -C 14 -E 'screenshot|imageData|tradeImage|fileInput|type=.file.|attachment|photo' /tmp/fxw/public/js/app.js /tmp/fxw/public/index.html | head -1200 || true
+          echo "=== TRADE FORM FULL HTML ==="
+          grep -n -i -C 18 -E 'screenshot|id=.form.|id=.dlg.|New Trade|trade form|tradeForm' /tmp/fxw/public/index.html | head -800 || true
+          echo "=== APP TRADE SAVE / EDIT / VIEW FUNCTIONS ==="
+          grep -n -i -C 22 -E 'form.*onsubmit|onsubmit.*form|function.*trade|trade.*screenshot|screenshot.*trade|DB\.put|DB\.add|trades\.push|renderTrades' /tmp/fxw/public/js/app.js | head -1600 || true
+          echo "=== ARCHIVE EXACT SOURCE FILES ==="
+          find /tmp/fxw/public -maxdepth 4 -type f -print | sort
