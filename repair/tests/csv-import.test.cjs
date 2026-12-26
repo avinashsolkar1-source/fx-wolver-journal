@@ -52,7 +52,7 @@ async function parse(bytes, delimiter, encoding='utf-8') {
     await scanCSV(new MemoryFile(Buffer.from(bulkText)), ',', () => { bulkCount++; }, null, 'utf-8');
   } finally { global.setTimeout = originalTimeout; }
   assert.equal(bulkCount, 108001, 'header plus 108,000 trade rows should be parsed');
-  const fifteenCsv = 'Date,Symbol,Side,Qty,PnL\\n' + Array.from({length:15}, (_, i) => '2026-12-'+String(i+1).padStart(2,'0')+',EURUSD,BUY,0.1,'+(i+1)).join('\\n')+'\\n';
+  const fifteenCsv = 'Date,Symbol,Side,Qty,PnL\n' + Array.from({length:15}, (_, i) => '2026-12-'+String(i+1).padStart(2,'0')+',EURUSD,BUY,0.1,'+(i+1)).join('\n')+'\n';
   const fifteenRows = await parse(Buffer.from(fifteenCsv), ',');
   assert.equal(fifteenRows.length, 16, 'CSV with 15 trade lines must parse header plus all 15 rows');
   assert.equal(fifteenRows.slice(1).length, 15, 'all 15 trades must be individually available to importer');
