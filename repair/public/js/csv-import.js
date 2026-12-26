@@ -214,13 +214,13 @@ async function preview(){
   await scanCSV(file,delimiter,row=>{
    if(token!==previewToken)return;
    if(!headerSeen){headers=row.map((h,i)=>String(h||('Column '+(i+1))).trim());headerSeen=true;mapped=detectMapping(headers);return;}
-   count++;if(count>MAX_CSV_ROWS)throw Error('This file contains more than 10,000 trades. To keep the journal responsive, split it into files of up to 10,000 trades each and upload them one by one.');if(previewSample.length<8)previewSample.push(row);
+   count++;if(count>MAX_CSV_ROWS)throw Error('This file contains more than 10,000 trades. To keep the journal responsive, split it into files of up to 10,000 trades each and upload them one by one.');if(previewSample.length<15)previewSample.push(row);
    if(count%5000===0)setStatus('Scanning CSV… '+count.toLocaleString()+' rows checked.');
   },(bytes,total)=>{if(bytes-lastProgress>=128*1024||bytes===total){lastProgress=bytes;const pct=Math.round(bytes/Math.max(1,total)*100);setStatus('Reading CSV… '+formatBytes(bytes)+' / '+formatBytes(total)+' ('+pct+'%) · '+count.toLocaleString()+' rows found');}},encoding);
 
   if(!headerSeen||!count)throw Error('CSV must contain a header row and at least one trade row.');
   parsed={file,delimiter,rowCount:count};renderMapping();renderPreview();
-  setStatus(count.toLocaleString()+' trades detected. Safe per-file limit: 10,000 trades / 25 MB. Import is starting automatically…');
+  setStatus(count.toLocaleString()+' trade rows detected in '+esc(file.name)+' ('+formatBytes(file.size)+'). Showing 15 rows in the preview. All valid CSV rows will be imported automatically; safe per-file limit: 10,000 trades / 25 MB.');
   if(mapped.symbol!=null)await save();else setStatus('CSV read, but Symbol / Instrument column was not detected. Choose it in the mapping above to continue.',true);
  }catch(e){parsed=null;activeFile=null;$('fxwCsvSave').disabled=true;setStatus(e.message||'Could not read this CSV.',true);}
  finally{if(token===previewToken)$('fxwCsvPreview').disabled=false;}
@@ -274,8 +274,8 @@ function renderPreview(){
  $('fxwCsvSave').disabled=!parsed||!parsed.rowCount||!mapped.symbol;
  if(!previewRows.length)setStatus('Please map the Symbol / Instrument field above to continue.');
  const show=previewRows;
- $('fxwCsvTable').innerHTML='<div class="fxw-ci-status">Preview: '+(parsed?.rowCount||0).toLocaleString()+' rows (showing '+show.length+')</div><div style="overflow:auto"><table><thead><tr><th>Date</th><th>Symbol</th><th>Side</th><th>Qty</th><th>Entry</th><th>Exit</th><th>P&amp;L</th></tr></thead><tbody>'+show.map(x=>'<tr><td>'+esc(x.date||'—')+'</td><td>'+esc(x.symbol)+'</td><td>'+esc(x.side||'—')+'</td><td>'+esc(x.quantity??'—')+'</td><td>'+esc(x.entry??'—')+'</td><td>'+esc(x.exit??'—')+'</td><td>'+esc(x.pnl??'—')+'</td></tr>').join('')+'</tbody></table></div>';
- if(previewRows.length){const filled=fillNewTradeForm(previewRows[0]);const note=$('fxwCsvStatus');if(note)note.textContent='Preview ready: '+(parsed?.rowCount||0).toLocaleString()+' trades detected. '+(filled?'First trade details (including entry price and lot size) have been filled into the form. ':'')+'Import will save all CSV rows to your cloud journal automatically.';}
+ $('fxwCsvTable').innerHTML='<div class="fxw-ci-status"><strong>'+ (parsed?.rowCount||0).toLocaleString()+' trade rows found</strong> · Previewing '+show.length+' rows · All rows will be imported (not just the preview).</div><div style="overflow:auto"><table><thead><tr><th>Row</th><th>Date</th><th>Symbol</th><th>Side</th><th>Qty</th><th>Entry</th><th>Exit</th><th>P&amp;L</th></tr></thead><tbody>'+show.map((x,i)=>'<tr><td>'+(i+1)+'</td><td>'+esc(x.date||'—')+'</td><td>'+esc(x.symbol)+'</td><td>'+esc(x.side||'—')+'</td><td>'+esc(x.quantity??'—')+'</td><td>'+esc(x.entry??'—')+'</td><td>'+esc(x.exit??'—')+'</td><td>'+esc(x.pnl??'—')+'</td></tr>').join('')+'</tbody></table></div>';
+ if(previewRows.length){const filled=fillNewTradeForm(previewRows[0]);const note=$('fxwCsvStatus');if(note)note.textContent='Previewing '+previewRows.length+' of '+(parsed?.rowCount||0).toLocaleString()+' CSV trade rows. '+(filled?'Only the first trade is copied into the New Trade form as a quick glance. ':'')+'Every valid row in this CSV is imported separately into your cloud journal; this preview does not limit the import.';}
 }
 function signature(t){
  const value=t||{},clean=v=>{if(v==null)return '';const s=String(v).trim().toLowerCase();if(!s)return '';const n=Number(s);return Number.isFinite(n)&&/^[-+]?\d+(\.\d+)?$/.test(s)?String(n):s;};
@@ -295,7 +295,7 @@ async function save(){
  const seenSignatures=new Set();
  const BATCH_SIZE=200;
  const writeWithRetry=async(items)=>{let lastError;for(let attempt=0;attempt<3;attempt++){try{await DB.putMany('journal_trades',uid,items);return;}catch(error){lastError=error;if(attempt<2)await new Promise(resolve=>setTimeout(resolve,350*(attempt+1)));}}throw lastError;};
- const flush=async()=>{if(!batch.length)return;const current=batch;batch=[];batchIds.clear();await writeWithRetry(current);saved+=current.length;};
+ const flush=async()=>{if(!batch.length)return;const current=batch;batch=[];await writeWithRetry(current);saved+=current.length;};
  try{
   // Build a durable deduplication index from prior CSV imports before accepting new rows.
   // This also catches duplicates left by older row-number-based import IDs.
